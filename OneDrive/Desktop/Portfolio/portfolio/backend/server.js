@@ -1,25 +1,26 @@
 require('dotenv').config();
 const express = require('express');
 const nodemailer = require('nodemailer');
-const Database = require('better-sqlite3');
 const path = require('path');
 const fs = require('fs');
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// ===== DATABASE =====
-const dbDir = path.join(__dirname, 'db');
-if (!fs.existsSync(dbDir)) fs.mkdirSync(dbDir);
-const db = new Database(path.join(dbDir, 'messages.db'));
-db.exec(`CREATE TABLE IF NOT EXISTS messages (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT, email TEXT, subject TEXT, message TEXT,
-  received_at TEXT DEFAULT (datetime('now'))
-)`);
+// ===== SIMPLE JSON STORAGE =====
+const dbFile = path.join(__dirname, 'messages.json');
+function getMessages() {
+  if (!fs.existsSync(dbFile)) return [];
+  return JSON.parse(fs.readFileSync(dbFile, 'utf8'));
+}
+function saveMessage(msg) {
+  const messages = getMessages();
+  messages.push({ ...msg, received_at: new Date().toISOString() });
+  fs.writeFileSync(dbFile, JSON.stringify(messages, null, 2));
+}
 
 // ===== EMAIL =====
 const transporter = nodemailer.createTransport({
@@ -34,7 +35,7 @@ const transporter = nodemailer.createTransport({
 
 // ===== API ROUTES =====
 app.get('/api/ping', (req, res) => {
-  res.json({ ok: true, user: process.env.EMAIL_USER, passLen: process.env.EMAIL_PASS ? process.env.EMAIL_PASS.length : 0 });
+  res.json({ ok: true, user: process.env.EMAIL_USER });
 });
 
 app.get('/api/test-email', async (req, res) => {
@@ -44,7 +45,7 @@ app.get('/api/test-email', async (req, res) => {
       from: process.env.EMAIL_USER,
       to: process.env.OWNER_EMAIL,
       subject: 'Portfolio Test Email',
-      text: 'Email is working correctly from your portfolio backend.',
+      text: 'Email is working correctly.',
     });
     res.json({ success: true, message: 'Test email sent to ' + process.env.OWNER_EMAIL });
   } catch (err) {
@@ -58,11 +59,8 @@ app.post('/api/contact', async (req, res) => {
     return res.status(400).json({ success: false, error: 'All fields are required.' });
   }
 
-  // Save to DB
-  db.prepare('INSERT INTO messages (name,email,subject,message) VALUES (?,?,?,?)')
-    .run(name, email, subject, message);
+  saveMessage({ name, email, subject, message });
 
-  // Send email
   try {
     await transporter.sendMail({
       from: `"Job Opportunity - Portfolio" <${process.env.EMAIL_USER}>`,
@@ -77,14 +75,14 @@ app.post('/api/contact', async (req, res) => {
     console.log('Email sent from', name, email);
   } catch (err) {
     console.error('Email failed:', err.message);
-    return res.json({ success: true, message: 'Message saved. Email notification failed: ' + err.message });
+    return res.json({ success: true, message: 'Message saved. Email notification failed.' });
   }
 
   res.json({ success: true, message: 'Message received. Thank you!' });
 });
 
 app.get('/api/messages', (req, res) => {
-  res.json(db.prepare('SELECT * FROM messages ORDER BY received_at DESC').all());
+  res.json(getMessages());
 });
 
 // ===== SERVE FRONTEND =====
