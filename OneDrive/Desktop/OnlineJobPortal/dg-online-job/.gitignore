@@ -1,0 +1,14 @@
+node_modules/
+client/node_modules/
+server/node_modules/
+client/dist/
+.env
+server/.env
+client/.env
+*.log
+uploads/avatars/*
+uploads/logos/*
+uploads/resumes/*
+!uploads/avatars/.gitkeep
+!uploads/logos/.gitkeep
+!uploads/resumes/.gitkeep
