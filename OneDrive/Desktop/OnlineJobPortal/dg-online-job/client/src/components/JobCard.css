@@ -1,0 +1,86 @@
+.job-card {
+  display: block; background: var(--dark-2); border-radius: var(--radius);
+  padding: 20px 22px; border: 1.5px solid var(--dark-4);
+  transition: all 0.22s ease; cursor: pointer; position: relative; overflow: hidden;
+}
+.job-card:hover {
+  border-color: var(--primary);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 28px rgba(0,180,216,0.12);
+}
+
+.jc-header { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+
+.company-logo {
+  width: 44px; height: 44px; border-radius: 10px; flex-shrink: 0;
+  background: var(--primary);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 17px; color: var(--dark);
+  position: relative;
+}
+.company-logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 10px; }
+.verified-badge {
+  position: absolute; bottom: -4px; right: -4px;
+  background: #10b981; color: white; border-radius: 50%;
+  width: 16px; height: 16px; font-size: 9px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--dark-2);
+}
+
+.jc-info { flex: 1; min-width: 0; }
+.job-title {
+  font-size: 15px; font-weight: 700; color: var(--gray-900);
+  margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.job-company { font-size: 13px; color: var(--gray-700); font-weight: 500; }
+
+.job-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.job-meta span {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 13px; color: var(--gray-700);
+}
+
+.job-desc {
+  font-size: 13px; color: var(--gray-700); line-height: 1.65;
+  margin-bottom: 14px; display: -webkit-box;
+  -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* Skills */
+.jc-skills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.jc-skill {
+  font-size: 11px; font-weight: 500; padding: 3px 9px;
+  background: var(--dark-3); color: var(--gray-700);
+  border-radius: 20px; border: 1px solid var(--dark-4);
+}
+.jc-skill-more { color: var(--primary); background: var(--primary-light); border-color: transparent; }
+
+/* Badges */
+.jc-badges { display: flex; gap: 6px; margin-bottom: 8px; min-height: 20px; }
+.jc-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 20px; }
+.jc-badge-featured { background: rgba(245,158,11,0.15); color: #fbbf24; border: 1px solid rgba(245,158,11,0.2); }
+.jc-badge-urgent   { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.2); }
+
+/* Featured card */
+.job-card-featured { border-color: rgba(245,158,11,0.3); }
+.job-card-featured:hover { border-color: #f59e0b; box-shadow: 0 8px 28px rgba(245,158,11,0.1); }
+
+/* Save button */
+.save-btn {
+  background: none; border: none; cursor: pointer;
+  color: var(--gray-600); padding: 6px; border-radius: 8px;
+  transition: all 0.2s; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.save-btn:hover { color: var(--primary); background: var(--primary-light); }
+.save-btn.saved { color: var(--primary); }
+
+/* Footer */
+.jc-footer { display: flex; align-items: center; justify-content: space-between; }
+.job-date { font-size: 12px; color: var(--gray-600); display: flex; align-items: center; gap: 4px; }
+.jc-views { font-size: 12px; color: var(--gray-600); display: flex; align-items: center; gap: 4px; }
+.view-btn {
+  font-size: 13px; font-weight: 600; color: var(--primary);
+  display: flex; align-items: center; gap: 4px; transition: gap 0.2s;
+}
+.job-card:hover .view-btn { gap: 8px; }

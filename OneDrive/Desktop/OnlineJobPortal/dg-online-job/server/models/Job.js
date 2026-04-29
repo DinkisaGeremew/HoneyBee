@@ -1,0 +1,41 @@
+const mongoose = require('mongoose');
+
+const jobSchema = new mongoose.Schema({
+  title:          { type: String, required: true },
+  company:        { type: String, required: true },
+  jobSite:        { type: String, default: '' },
+  jobType:        { type: String, default: 'Full-Time' },
+  jobTime:        { type: String, default: 'Full-Time' },
+  type:           { type: String, default: 'Full-Time' },
+  category:       { type: String, required: true },
+  education:      { type: String, default: '' },
+  experience:     { type: String, default: '' },
+  gender:         { type: String, default: '' },
+  deadline:       { type: Date, default: null },
+  vacancies:      { type: Number, default: 1, min: 1 },
+  skills:         { type: [String], default: [] },
+  description:    { type: String, required: true },
+  country:        { type: String, default: '' },
+  city:           { type: String, default: '' },
+  location:       { type: String, required: true },
+  workAddress:    { type: String, default: '' },
+  salaryType:     { type: String, default: '' },
+  salary:         { type: String, default: 'Negotiable' },
+  salaryCurrency: { type: String, default: '' },
+  applyMethod:    { type: String, enum: ['dashboard', 'email', 'url'], default: 'dashboard' },
+  applyEmail:     { type: String, default: '' },
+  applyUrl:       { type: String, default: '' },
+  postedBy:       { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  isActive:       { type: Boolean, default: true },
+  isDraft:        { type: Boolean, default: false },
+  isFeatured:     { type: Boolean, default: false },
+  isUrgent:       { type: Boolean, default: false },
+  views:          { type: Number, default: 0 },
+  applicantNotes: [{
+    applicantId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    note:        { type: String, default: '' },
+    starred:     { type: Boolean, default: false },
+  }],
+}, { timestamps: true });
+
+module.exports = mongoose.model('Job', jobSchema);

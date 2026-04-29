@@ -1,0 +1,61 @@
+﻿.pj-wrap { max-width: 860px; margin: 0 auto; }
+
+.pj-header { margin-bottom: 28px; }
+.pj-header h1 { font-size: 26px; font-weight: 900; color: var(--gray-900); letter-spacing: -0.4px; margin-bottom: 4px; }
+.pj-header p { color: var(--gray-500); font-size: 14px; }
+
+.pj-section {
+  background: white;
+  border: 1px solid var(--gray-200);
+  border-radius: var(--radius-lg);
+  padding: 28px 32px;
+  margin-bottom: 20px;
+}
+
+.pj-section-title {
+  font-size: 16px; font-weight: 700; color: var(--gray-900);
+  margin-bottom: 20px; padding-bottom: 12px;
+  border-bottom: 1.5px solid var(--gray-100);
+}
+
+.pj-tip {
+  display: flex; align-items: flex-start; gap: 10px;
+  background: #fffbeb; border: 1px solid #fde68a;
+  border-radius: 8px; padding: 12px 16px;
+  font-size: 13px; color: #92400e; margin-bottom: 18px; line-height: 1.5;
+}
+.pj-tip span:first-child { font-weight: 700; white-space: nowrap; }
+
+.pj-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 0; }
+
+.pj-skills-wrap { position: relative; }
+.pj-skills-drop {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0;
+  background: white; border: 1.5px solid var(--gray-200);
+  border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.1); z-index: 10; overflow: hidden;
+}
+.pj-skills-item { padding: 10px 14px; font-size: 14px; cursor: pointer; color: var(--gray-700); transition: background 0.15s; }
+.pj-skills-item:hover { background: var(--primary-light); color: var(--primary); }
+
+.pj-skills-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.pj-skill-tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--primary-light); color: var(--primary);
+  border: 1px solid rgba(13,148,136,0.25);
+  padding: 5px 12px; border-radius: 20px; font-size: 13px; font-weight: 500;
+}
+.pj-skill-tag button { background: none; border: none; cursor: pointer; color: var(--primary); display: flex; align-items: center; padding: 0; opacity: 0.7; }
+.pj-skill-tag button:hover { opacity: 1; }
+
+.pj-hint { display: block; font-size: 12px; color: var(--gray-400); margin-top: 5px; }
+.pj-opt { font-size: 12px; font-weight: 400; color: var(--gray-400); margin-left: 4px; }
+.req { color: var(--danger); margin-left: 2px; }
+
+.pj-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; padding: 8px 0 32px; }
+
+@media (max-width: 768px) {
+  .pj-section { padding: 20px; }
+  .pj-grid-3 { grid-template-columns: 1fr; }
+  .pj-actions { flex-direction: column; }
+  .pj-actions .btn { width: 100%; justify-content: center; }
+}
