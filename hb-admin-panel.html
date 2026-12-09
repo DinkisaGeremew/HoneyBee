@@ -794,6 +794,15 @@ async function verifyCbeDeposit(depositId) {
     if (!data.ok) {
       resultEl.innerHTML = '<div style="background:#FEE2E2;border-radius:10px;padding:14px;color:#991B1B;font-size:13px;text-align:center;">❌ ' + (data.error || 'Verification failed') + '</div>';
       approveBtn.style.display = 'block'; // allow manual override
+      approveBtn.onclick = () => { closeCbeVerify(); approveDeposit(depositId); };
+      return;
+    }
+
+    if (data.queued) {
+      resultEl.innerHTML = '<div style="background:#FEF3C7;border-radius:10px;padding:14px;color:#92400E;font-size:13px;text-align:center;">⏳ ' + (data.error || 'Verification is still processing. Click the button again in a few seconds.') + '</div>';
+      approveBtn.style.display = 'block';
+      approveBtn.textContent = '🔄 Retry Verification';
+      approveBtn.onclick = () => { closeCbeVerify(); verifyCbeDeposit(depositId); };
       return;
     }
 

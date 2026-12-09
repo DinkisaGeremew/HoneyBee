@@ -33,10 +33,12 @@ function verifyCbePayment(referenceNumber, accountSuffix) {
       referenceNumber: referenceNumber,
       accountSuffix:   accountSuffix
     });
+    // Wait up to 25s for the result so we can return it synchronously
+    const url = new URL(EPV_BASE_URL);
     const options = {
-      hostname: new URL(EPV_BASE_URL).hostname,
-      port:     new URL(EPV_BASE_URL).port || 443,
-      path:     '/api/verify',
+      hostname: url.hostname,
+      port:     url.port || 443,
+      path:     '/api/verify?waitMs=25000',
       method:   'POST',
       headers:  {
         'Content-Type':  'application/json',
@@ -50,13 +52,13 @@ function verifyCbePayment(referenceNumber, accountSuffix) {
       res.on('end', () => {
         try {
           const data = JSON.parse(body);
-          if (res.statusCode === 200 || res.statusCode === 201) resolve(data);
+          if (res.statusCode === 200 || res.statusCode === 201 || res.statusCode === 202) resolve(data);
           else reject(new Error(`Verify API error ${res.statusCode}: ${body}`));
         } catch(e) { reject(e); }
       });
     });
     req.on('error', reject);
-    req.setTimeout(15000, () => { req.destroy(); reject(new Error('Verify API timeout')); });
+    req.setTimeout(30000, () => { req.destroy(); reject(new Error('Verify API timeout')); });
     req.write(postData);
     req.end();
   });
@@ -257,6 +259,10 @@ app.post('/send-email', async (req, res) => {
 
 /* ── CBE deposit verification ── */
 app.post('/verify-cbe', async (req, res) => {
+  res.setTimeout(35000, () => {
+    if (!res.headersSent) res.status(504).json({ ok: false, error: 'Request timed out' });
+  });
+
   const { reference_number, account_suffix } = req.body;
   if (!reference_number)
     return res.status(400).json({ ok: false, error: 'Missing reference number' });
@@ -264,8 +270,16 @@ app.post('/verify-cbe', async (req, res) => {
   try {
     const result = await verifyCbePayment(reference_number, account_suffix || '');
     const rec = result.data && result.data[0];
-    if (!rec)
-      return res.status(404).json({ ok: false, error: 'No result returned' });
+
+    if (!rec) {
+      // Verification still queued or no data yet
+      return res.json({
+        ok:     true,
+        queued: true,
+        requestId: result.requestId || null,
+        error:  'Verification is still processing. Try again in a few seconds.'
+      });
+    }
 
     res.json({
       ok:            true,
