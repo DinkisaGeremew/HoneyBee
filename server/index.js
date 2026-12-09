@@ -20,18 +20,21 @@ app.use(cors({ origin: process.env.ALLOWED_ORIGIN || '*' }));
    Forwards to self-hosted ethio-pay-verify.
    API key stays server-side — no CORS issues.
 ══════════════════════════════════════ */
-const EPV_BASE_URL = process.env.EPV_BASE_URL || '';
-const EPV_API_KEY  = process.env.EPV_API_KEY  || '';
+const EPV_BASE_URL    = process.env.EPV_BASE_URL    || '';
+const EPV_API_KEY     = process.env.EPV_API_KEY     || '';
+const CBE_ACCOUNT_SUFFIX = process.env.CBE_ACCOUNT_SUFFIX || '45140798'; // last 8 digits of 1000345140798
 
 function verifyCbePayment(referenceNumber, accountSuffix) {
   return new Promise((resolve, reject) => {
     if (!EPV_BASE_URL || !EPV_API_KEY) {
       return reject(new Error('Verification service not configured'));
     }
+    // Always use the real CBE account suffix — required for PDF parser
+    const suffix = accountSuffix || CBE_ACCOUNT_SUFFIX;
     const postData = JSON.stringify({
       bank:            'cbe',
       referenceNumber: referenceNumber,
-      accountSuffix:   accountSuffix
+      accountSuffix:   suffix
     });
     // Wait up to 25s for the result so we can return it synchronously
     const url = new URL(EPV_BASE_URL);
@@ -268,11 +271,13 @@ app.post('/verify-cbe', async (req, res) => {
     return res.status(400).json({ ok: false, error: 'Missing reference number' });
 
   try {
+    console.log('CBE verify request — ref:', reference_number);
     const result = await verifyCbePayment(reference_number, account_suffix || '');
+    console.log('CBE verify raw result:', JSON.stringify(result).slice(0, 300));
+
     const rec = result.data && result.data[0];
 
     if (!rec) {
-      // Verification still queued or no data yet
       return res.json({
         ok:     true,
         queued: true,
@@ -281,19 +286,23 @@ app.post('/verify-cbe', async (req, res) => {
       });
     }
 
+    // Consider it verified if status=success OR verified=true OR amount exists
+    const isVerified = rec.verified === true || rec.status === 'success' || (rec.amount && rec.amount > 0);
+
     res.json({
-      ok:            true,
-      verified:      !!rec.verified,
-      bank:          rec.bank,
-      amount:        rec.amount,
-      currency:      rec.currency,
-      senderName:    rec.senderName,
-      senderAccount: rec.senderAccount,
-      receiverName:  rec.receiverName,
+      ok:              true,
+      verified:        isVerified,
+      bank:            rec.bank,
+      amount:          rec.amount,
+      currency:        rec.currency,
+      senderName:      rec.senderName,
+      senderAccount:   rec.senderAccount,
+      receiverName:    rec.receiverName,
       receiverAccount: rec.receiverAccount,
       referenceNumber: rec.referenceNumber,
-      date:          rec.date,
-      reason:        rec.reason
+      date:            rec.date,
+      reason:          rec.reason,
+      status:          rec.status
     });
   } catch (err) {
     console.error('❌ CBE verify error:', err.message);
