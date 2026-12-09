@@ -1,5 +1,5 @@
 /* HoneyBee Service Worker — enables PWA install on Android */
-const CACHE = 'honeybee-v2';
+const CACHE = 'honeybee-v3';
 const ASSETS = [
   '/HoneyBee/',
   '/HoneyBee/index.html',
