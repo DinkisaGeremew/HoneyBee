@@ -109,9 +109,22 @@ function renderPaymentDetails(method) {
   detailBox.classList.remove('hidden');
 }
 
-async function copyPaymentDetail(text, label) {
-  const ok = await copyToClipboard(text);
-  toast(ok ? `✅ ${label} copied!` : 'Could not copy', ok ? 'success' : 'error');
+const EMAIL_SERVER = 'https://honeybee-email-server.onrender.com';
+
+async function verifyCbeDeposit_auto(txnNumber, claimedAmount) {
+  try {
+    const res = await fetch(EMAIL_SERVER + '/verify-cbe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reference_number: txnNumber, account_suffix: '' })
+    });
+    const data = await res.json();
+    if (!data.ok || data.queued) return null;  // cannot verify right now
+    return data;
+  } catch(e) {
+    console.warn('CBE auto-verify failed:', e.message);
+    return null;
+  }
 }
 
 function submitRecharge() {
@@ -122,56 +135,84 @@ function submitRecharge() {
   const selectedCard = document.querySelector('.recharge-method-card.selected');
   const method = selectedCard ? selectedCard.dataset.method : null;
 
-  if (!method)            return toast('Please select a payment method', 'error');
+  if (!method)                 return toast('Please select a payment method', 'error');
   if (!amount || amount < 100) return toast('Minimum deposit is ETB 100', 'error');
-  if (!txnNum)            return toast('Please enter your transaction reference number', 'error');
+  if (!txnNum)                 return toast('Please enter your transaction reference number', 'error');
 
   const methodInfo = PAYMENT_METHODS[method];
-
-  /* Read screenshot as base64 if provided */
   const file = fileInput && fileInput.files[0] ? fileInput.files[0] : null;
 
-  const finalize = (screenshotData) => {
+  const finalize = async (screenshotData) => {
     const s = getState();
     const deposit = {
-      id: generateId(),
-      userId: s.currentUser.id,
-      userName: s.currentUser.name,
-      userPhone: s.currentUser.phone,
-      method: method,
-      methodLabel: methodInfo.label,
-      amount: amount,
-      txnNumber: txnNum,
-      screenshot: screenshotData || null,
-      status: 'pending',     // 'pending' | 'approved' | 'rejected'
-      submittedAt: new Date().toISOString(),
-      reviewedAt: null
+      id:           generateId(),
+      userId:       s.currentUser.id,
+      userName:     s.currentUser.name,
+      userPhone:    s.currentUser.phone,
+      method:       method,
+      methodLabel:  methodInfo.label,
+      amount:       amount,
+      txnNumber:    txnNum,
+      screenshot:   screenshotData || null,
+      status:       'pending',
+      submittedAt:  new Date().toISOString(),
+      reviewedAt:   null
     };
 
+    // ── CBE auto-verification ──
+    if (method === 'cbe') {
+      toast('🔍 Verifying payment…', 'default');
+
+      const verifyResult = await verifyCbeDeposit_auto(txnNum, amount);
+
+      if (verifyResult && verifyResult.verified) {
+        const amountMatch = Math.abs((verifyResult.amount || 0) - amount) < 1;
+
+        if (amountMatch) {
+          // Auto-approve: credit balance immediately
+          deposit.status     = 'approved';
+          deposit.reviewedAt = new Date().toISOString();
+          deposit.autoVerified = true;
+
+          setState(prev => ({
+            ...prev,
+            balance:      (prev.balance     || 0) + amount,
+            totalEarned:  (prev.totalEarned || 0) + amount,
+            deposits:     [...(prev.deposits || []), deposit]
+          }));
+
+          addActivity('💳', `Deposit via CBE auto-verified`, amount, 'credit');
+          addNotification(`✅ Your CBE deposit of ${formatCurrency(amount)} was automatically verified and credited! Sender: ${verifyResult.senderName || '—'}`);
+
+          resetRechargeForm();
+          closeModal('modal-recharge');
+          renderAll();
+          toast(`✅ Deposit verified & credited automatically! +${formatCurrency(amount)}`, 'success');
+
+          if (s.currentUser) notifyAdminDeposit(s.currentUser, { ...deposit, autoVerified: true });
+          return;
+
+        } else {
+          // Amount mismatch — flag it for admin
+          deposit.status = 'pending';
+          deposit.verifyNote = `CBE verified ETB ${verifyResult.amount} but user claimed ETB ${amount}`;
+        }
+      }
+      // If verification failed or returned no result, fall through to normal pending flow
+    }
+
+    // ── Normal pending flow (Telebirr or unverified CBE) ──
     setState(prev => ({
       ...prev,
-      deposits: [...(prev.deposits || []), deposit],
-      pendingDeposits: (prev.pendingDeposits || 0) + 1
+      deposits: [...(prev.deposits || []), deposit]
     }));
 
     addNotification(`⏳ Deposit of ${formatCurrency(amount)} via ${methodInfo.label} submitted — awaiting admin approval.`);
 
-    // Notify admin by email
     const _s = getState();
     if (_s.currentUser) notifyAdminDeposit(_s.currentUser, deposit);
 
-    /* Reset form */
-    document.getElementById('recharge-amount').value = '';
-    document.getElementById('recharge-txn').value = '';
-    if (fileInput) { fileInput.value = ''; }
-    const fileLabel = document.getElementById('screenshot-label');
-    if (fileLabel) fileLabel.textContent = '📎 Attach screenshot (optional)';
-    document.querySelectorAll('.recharge-method-card').forEach(c => c.classList.remove('selected'));
-    const detailBox = document.getElementById('payment-detail-box');
-    if (detailBox) detailBox.classList.add('hidden');
-    const presetWrap = document.getElementById('recharge-presets');
-    if (presetWrap) presetWrap.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('selected'));
-
+    resetRechargeForm();
     closeModal('modal-recharge');
     renderAll();
     toast('✅ Deposit submitted! Awaiting admin approval.', 'success');
@@ -179,12 +220,29 @@ function submitRecharge() {
 
   if (file) {
     const reader = new FileReader();
-    reader.onload = e => finalize(e.target.result);
+    reader.onload  = e => finalize(e.target.result);
     reader.onerror = () => finalize(null);
     reader.readAsDataURL(file);
   } else {
     finalize(null);
   }
+}
+
+function resetRechargeForm() {
+  const amountInput = document.getElementById('recharge-amount');
+  const txnInput    = document.getElementById('recharge-txn');
+  const fileInput   = document.getElementById('recharge-screenshot');
+  const fileLabel   = document.getElementById('screenshot-label');
+  const detailBox   = document.getElementById('payment-detail-box');
+  const presetWrap  = document.getElementById('recharge-presets');
+
+  if (amountInput) amountInput.value = '';
+  if (txnInput)    txnInput.value    = '';
+  if (fileInput)   fileInput.value   = '';
+  if (fileLabel)   fileLabel.textContent = '📎 Attach screenshot (optional)';
+  if (detailBox)   detailBox.classList.add('hidden');
+  document.querySelectorAll('.recharge-method-card').forEach(c => c.classList.remove('selected'));
+  if (presetWrap)  presetWrap.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('selected'));
 }
 
 /* ══════════════════════════════════════
