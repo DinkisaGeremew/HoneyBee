@@ -15,7 +15,7 @@ const PORT = process.env.PORT || 3001;
 app.use(express.json());
 app.use(cors({ origin: process.env.ALLOWED_ORIGIN || '*' }));
 
-/* ── Firestore for duplicate-reference checking ── */
+/* ── Firestore for duplicate-reference checking (v2) ── */
 let _db = null;
 try {
   const { initializeApp, cert, getApps } = require('firebase-admin/app');
