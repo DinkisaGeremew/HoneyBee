@@ -16,6 +16,55 @@ app.use(express.json());
 app.use(cors({ origin: process.env.ALLOWED_ORIGIN || '*' }));
 
 /* ══════════════════════════════════════
+   CBE payment verification proxy
+   Forwards to self-hosted ethio-pay-verify.
+   API key stays server-side — no CORS issues.
+══════════════════════════════════════ */
+const EPV_BASE_URL = process.env.EPV_BASE_URL || '';
+const EPV_API_KEY  = process.env.EPV_API_KEY  || '';
+
+function verifyCbePayment(referenceNumber, accountSuffix) {
+  return new Promise((resolve, reject) => {
+    if (!EPV_BASE_URL || !EPV_API_KEY) {
+      return reject(new Error('Verification service not configured'));
+    }
+    const postData = JSON.stringify({
+      bank:            'cbe',
+      referenceNumber: referenceNumber,
+      accountSuffix:   accountSuffix
+    });
+    const options = {
+      hostname: new URL(EPV_BASE_URL).hostname,
+      port:     new URL(EPV_BASE_URL).port || 443,
+      path:     '/api/verify',
+      method:   'POST',
+      headers:  {
+        'Content-Type':  'application/json',
+        'x-api-key':     EPV_API_KEY,
+        'Content-Length': Buffer.byteLength(postData)
+      }
+    };
+    const req = https.request(options, res => {
+      let body = '';
+      res.on('data', chunk => body += chunk);
+      res.on('end', () => {
+        try {
+          const data = JSON.parse(body);
+          if (res.statusCode === 200 || res.statusCode === 201) resolve(data);
+          else reject(new Error(`Verify API error ${res.statusCode}: ${body}`));
+        } catch(e) { reject(e); }
+      });
+    });
+    req.on('error', reject);
+    req.setTimeout(15000, () => { req.destroy(); reject(new Error('Verify API timeout')); });
+    req.write(postData);
+    req.end();
+  });
+}
+
+/* ── Gmail REST API email sender ── */
+
+/* ══════════════════════════════════════
    Gmail REST API email sender
    Sends email via Gmail API over HTTPS
    (port 443) — no SMTP needed.
@@ -203,6 +252,38 @@ app.post('/send-email', async (req, res) => {
   } catch (err) {
     console.error('❌ Email error:', err.message);
     if (!res.headersSent) res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+/* ── CBE deposit verification ── */
+app.post('/verify-cbe', async (req, res) => {
+  const { reference_number, account_suffix } = req.body;
+  if (!reference_number)
+    return res.status(400).json({ ok: false, error: 'Missing reference number' });
+
+  try {
+    const result = await verifyCbePayment(reference_number, account_suffix || '');
+    const rec = result.data && result.data[0];
+    if (!rec)
+      return res.status(404).json({ ok: false, error: 'No result returned' });
+
+    res.json({
+      ok:            true,
+      verified:      !!rec.verified,
+      bank:          rec.bank,
+      amount:        rec.amount,
+      currency:      rec.currency,
+      senderName:    rec.senderName,
+      senderAccount: rec.senderAccount,
+      receiverName:  rec.receiverName,
+      receiverAccount: rec.receiverAccount,
+      referenceNumber: rec.referenceNumber,
+      date:          rec.date,
+      reason:        rec.reason
+    });
+  } catch (err) {
+    console.error('❌ CBE verify error:', err.message);
+    res.status(502).json({ ok: false, error: err.message });
   }
 });
 

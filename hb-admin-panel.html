@@ -399,6 +399,24 @@
   </div>
 </div>
 
+<!-- CBE VERIFY MODAL -->
+<div id="cbe-verify-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9200;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#fff;border-radius:18px;padding:28px 24px;width:100%;max-width:420px;box-shadow:0 8px 40px rgba(0,0,0,.18);">
+    <div style="text-align:center;margin-bottom:20px;">
+      <div style="font-size:48px;line-height:1;margin-bottom:8px;">🔍</div>
+      <div style="font-size:17px;font-weight:800;color:#1A1A1A;">CBE Payment Verification</div>
+      <div style="font-size:12px;color:#6B7280;margin-top:4px;" id="cv-deposit-info">—</div>
+    </div>
+
+    <div id="cv-result-box" style="display:none;background:#F9FAFB;border-radius:12px;padding:16px;margin-bottom:16px;display:flex;flex-direction:column;gap:10px;"></div>
+
+    <div style="display:flex;gap:10px;">
+      <button type="button" id="cv-close-btn" style="flex:1;padding:12px;background:#F3F4F6;color:#374151;font-size:13px;font-weight:700;border-radius:10px;border:none;cursor:pointer;font-family:inherit;">✕ Close</button>
+      <button type="button" id="cv-approve-btn" style="flex:1;padding:12px;background:linear-gradient(135deg,#22C55E,#16A34A);color:#fff;font-size:13px;font-weight:700;border-radius:10px;border:none;cursor:pointer;font-family:inherit;display:none;">✅ Approve Anyway</button>
+    </div>
+  </div>
+</div>
+
 <!-- LIGHTBOX -->
 <div id="screenshot-lightbox">
   <button type="button" id="lightbox-close">✕</button>
@@ -625,8 +643,12 @@ function renderPayments() {
     const screenshot = d.screenshot
       ? '<img class="deposit-screenshot" src="' + d.screenshot + '" alt="Screenshot" onclick="openLightbox(\'' + d.id + '\')" />'
       : '<div class="no-screenshot">📷 No screenshot</div>';
+    const isCbe = (d.method === 'cbe' || (d.methodLabel||'').toLowerCase().includes('cbe'));
+    const verifyBtn = (isAction && isCbe)
+      ? '<button type="button" class="btn-manage" style="background:#FEF3C7;color:#92400E;margin-bottom:8px;" onclick="verifyCbeDeposit(\'' + d.id + '\')">🔍 Auto-Verify (CBE)</button>'
+      : '';
     const actions = isAction
-      ? '<div class="deposit-actions"><button type="button" class="btn-approve" onclick="approveDeposit(\'' + d.id + '\')">✅ Approve</button><button type="button" class="btn-reject" onclick="rejectDeposit(\'' + d.id + '\')">❌ Reject</button></div>'
+      ? '<div class="deposit-actions">' + verifyBtn + '<button type="button" class="btn-approve" onclick="approveDeposit(\'' + d.id + '\')">✅ Approve</button><button type="button" class="btn-reject" onclick="rejectDeposit(\'' + d.id + '\')">❌ Reject</button></div>'
       : '<div class="reviewed-info">Reviewed: ' + fmtDate(d.reviewedAt) + '</div>';
     return '<div class="card deposit-card ' + d.status + '">'
       + '<div class="deposit-header"><div><div class="deposit-user">' + esc(d.userName) + '</div><div class="deposit-phone">+251 ' + esc(d.userPhone) + '</div></div>'
@@ -728,6 +750,110 @@ function markWithdrawalPaid(withdrawalId) {
     renderWithdrawals();
   });
 }
+
+/* ── CBE AUTO-VERIFY ── */
+const EPV_SERVER = 'https://honeybee-email-server.onrender.com';
+let _cvDepositId = null;
+
+async function verifyCbeDeposit(depositId) {
+  _cvDepositId = depositId;
+  let targetDeposit = null;
+  for (const u of getAllUsers()) {
+    const ud = getUserData(u.id);
+    const d = (ud.deposits||[]).find(x => x.id === depositId);
+    if (d) { targetDeposit = d; break; }
+  }
+  if (!targetDeposit) return adminToast('Deposit not found', 'error');
+
+  const modal   = document.getElementById('cbe-verify-modal');
+  const infoEl  = document.getElementById('cv-deposit-info');
+  const resultEl= document.getElementById('cv-result-box');
+  const approveBtn = document.getElementById('cv-approve-btn');
+
+  infoEl.textContent = targetDeposit.userName + ' — ' + fmt(targetDeposit.amount) + ' — Ref: ' + targetDeposit.txnNumber;
+  resultEl.style.display = 'none';
+  resultEl.innerHTML = '';
+  approveBtn.style.display = 'none';
+  modal.style.display = 'flex';
+
+  // Show loading state
+  resultEl.innerHTML = '<div style="text-align:center;padding:16px;color:#6B7280;">⏳ Verifying with CBE...</div>';
+  resultEl.style.display = 'block';
+
+  try {
+    const res = await fetch(EPV_SERVER + '/verify-cbe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reference_number: targetDeposit.txnNumber,
+        account_suffix:   ''
+      })
+    });
+    const data = await res.json();
+
+    if (!data.ok) {
+      resultEl.innerHTML = '<div style="background:#FEE2E2;border-radius:10px;padding:14px;color:#991B1B;font-size:13px;text-align:center;">❌ ' + (data.error || 'Verification failed') + '</div>';
+      approveBtn.style.display = 'block'; // allow manual override
+      return;
+    }
+
+    const amountMatch   = Math.abs((data.amount||0) - (targetDeposit.amount||0)) < 1;
+    const verified      = data.verified;
+    const statusColor   = (verified && amountMatch) ? '#16A34A' : '#D97706';
+    const statusBg      = (verified && amountMatch) ? '#DCFCE7' : '#FEF3C7';
+    const statusText    = (verified && amountMatch) ? '✅ Payment Verified' : '⚠️ Needs Manual Check';
+
+    resultEl.innerHTML = `
+      <div style="background:${statusBg};border-radius:10px;padding:12px;text-align:center;font-size:14px;font-weight:800;color:${statusColor};margin-bottom:4px;">${statusText}</div>
+      ${row('💰 Verified Amount', 'ETB ' + (data.amount||0).toLocaleString(), amountMatch ? '#16A34A' : '#DC2626')}
+      ${row('📝 Claimed Amount', fmt(targetDeposit.amount))}
+      ${row('👤 Sender', data.senderName||'—')}
+      ${row('🏦 Sender Account', data.senderAccount||'—')}
+      ${row('📥 Receiver', data.receiverName||'—')}
+      ${row('📅 Date', data.date||'—')}
+      ${row('🔢 Reference', data.referenceNumber||'—')}
+    `;
+    resultEl.style.display = 'block';
+
+    if (verified && amountMatch) {
+      // Auto-approve without extra click
+      approveBtn.style.display = 'none';
+      approveBtn.textContent = '✅ Approve';
+      approveBtn.onclick = () => { closeModal('cbe-verify-modal'); approveDeposit(depositId); };
+      // Add a one-shot approve button inline
+      resultEl.innerHTML += '<button type="button" onclick="closeCbeVerify();approveDeposit(\'' + depositId + '\')" style="width:100%;margin-top:12px;padding:12px;background:linear-gradient(135deg,#22C55E,#16A34A);color:#fff;font-size:14px;font-weight:700;border-radius:10px;border:none;cursor:pointer;font-family:inherit;">✅ Confirm & Approve</button>';
+    } else {
+      approveBtn.style.display = 'block';
+      approveBtn.textContent = '✅ Approve Anyway';
+      approveBtn.onclick = () => { closeCbeVerify(); approveDeposit(depositId); };
+    }
+  } catch(e) {
+    resultEl.innerHTML = '<div style="background:#FEE2E2;border-radius:10px;padding:14px;color:#991B1B;font-size:13px;text-align:center;">❌ Error: ' + e.message + '</div>';
+    approveBtn.style.display = 'block';
+    approveBtn.onclick = () => { closeCbeVerify(); approveDeposit(depositId); };
+  }
+}
+
+function row(label, value, valueColor) {
+  return '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #F3F4F6;padding:6px 0;">'
+    + '<span style="font-size:12px;color:#6B7280;">' + label + '</span>'
+    + '<strong style="font-size:13px;color:' + (valueColor||'#1A1A1A') + ';">' + esc(String(value)) + '</strong>'
+    + '</div>';
+}
+
+function closeCbeVerify() {
+  document.getElementById('cbe-verify-modal').style.display = 'none';
+  _cvDepositId = null;
+}
+document.getElementById('cv-close-btn').addEventListener('click', closeCbeVerify);
+document.getElementById('cv-approve-btn').addEventListener('click', function() {
+  const id = _cvDepositId;
+  closeCbeVerify();
+  if (id) approveDeposit(id);
+});
+document.getElementById('cbe-verify-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeCbeVerify();
+});
 
 /* ── WITHDRAWAL CONFIRM DIALOG ── */
 let _wcCallback = null;
