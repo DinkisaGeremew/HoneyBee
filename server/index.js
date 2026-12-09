@@ -18,15 +18,26 @@ app.use(cors({ origin: process.env.ALLOWED_ORIGIN || '*' }));
 /* ── Firestore for duplicate-reference checking ── */
 let _db = null;
 try {
-  const { initializeApp, cert } = require('firebase-admin/app');
-  const { getFirestore }        = require('firebase-admin/firestore');
-  const fbApp = initializeApp({
-    credential: cert({
-      projectId:   process.env.FIREBASE_PROJECT_ID   || 'honeybee-55512',
-      clientEmail: process.env.FIREBASE_CLIENT_EMAIL || '',
-      privateKey:  (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n')
-    })
-  });
+  const { initializeApp, cert, getApps } = require('firebase-admin/app');
+  const { getFirestore }                  = require('firebase-admin/firestore');
+
+  // Handle private key — Render may store \n as literal or as real newlines
+  let privateKey = process.env.FIREBASE_PRIVATE_KEY || '';
+  if (privateKey.includes('\\n')) privateKey = privateKey.replace(/\\n/g, '\n');
+  // Strip surrounding quotes if present
+  if (privateKey.startsWith('"')) privateKey = privateKey.slice(1);
+  if (privateKey.endsWith('"'))   privateKey = privateKey.slice(0, -1);
+
+  const apps = getApps();
+  const fbApp = apps.length
+    ? apps[0]
+    : initializeApp({
+        credential: cert({
+          projectId:   process.env.FIREBASE_PROJECT_ID   || 'honeybee-55512',
+          clientEmail: process.env.FIREBASE_CLIENT_EMAIL || '',
+          privateKey
+        })
+      });
   _db = getFirestore(fbApp);
   console.log('✅ Firestore connected for duplicate checks');
 } catch(e) {
