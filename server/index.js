@@ -383,9 +383,12 @@ app.get('/health', (_req, res) => {
     ok: true,
     service: 'HoneyBee Email Server (Gmail API)',
     admin: process.env.ADMIN_EMAIL || 'not set',
-    hasClientId: !!process.env.GMAIL_CLIENT_ID,
-    hasClientSecret: !!process.env.GMAIL_CLIENT_SECRET,
-    hasRefreshToken: !!process.env.GMAIL_REFRESH_TOKEN
+    hasClientId:      !!process.env.GMAIL_CLIENT_ID,
+    hasClientSecret:  !!process.env.GMAIL_CLIENT_SECRET,
+    hasRefreshToken:  !!process.env.GMAIL_REFRESH_TOKEN,
+    firestoreReady:   !!_db,
+    hasFirebaseEmail: !!process.env.FIREBASE_CLIENT_EMAIL,
+    hasFirebaseKey:   !!process.env.FIREBASE_PRIVATE_KEY
   });
 });
 
