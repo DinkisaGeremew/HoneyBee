@@ -20,9 +20,10 @@ app.use(cors({ origin: process.env.ALLOWED_ORIGIN || '*' }));
    Forwards to self-hosted ethio-pay-verify.
    API key stays server-side — no CORS issues.
 ══════════════════════════════════════ */
-const EPV_BASE_URL    = process.env.EPV_BASE_URL    || '';
-const EPV_API_KEY     = process.env.EPV_API_KEY     || '';
+const EPV_BASE_URL       = process.env.EPV_BASE_URL       || '';
+const EPV_API_KEY        = process.env.EPV_API_KEY        || '';
 const CBE_ACCOUNT_SUFFIX = process.env.CBE_ACCOUNT_SUFFIX || '45140798'; // last 8 digits of 1000345140798
+const CBE_ACCOUNT_FULL   = process.env.CBE_ACCOUNT_FULL   || '1000345140798'; // your full CBE account
 
 function verifyCbePayment(referenceNumber, accountSuffix) {
   return new Promise((resolve, reject) => {
@@ -286,12 +287,37 @@ app.post('/verify-cbe', async (req, res) => {
       });
     }
 
-    // Consider it verified if status=success OR verified=true OR amount exists
-    const isVerified = rec.verified === true || rec.status === 'success' || (rec.amount && rec.amount > 0);
+    // ── Strict validation ──
+    // 1. API must say status=success AND verified=true
+    const apiVerified = rec.verified === true && rec.status === 'success';
+
+    // 2. Transaction must have a real amount
+    const hasAmount = rec.amount && rec.amount > 0;
+
+    // 3. Receiver account must match YOUR CBE account
+    //    CBE masks it like "1****7333" — check last 4 digits match
+    const yourLast4   = CBE_ACCOUNT_FULL.slice(-4);           // "0798"
+    const yourSuffix  = CBE_ACCOUNT_SUFFIX;                   // "45140798"
+    const receiverAcc = (rec.receiverAccount || '').replace(/\*/g, '');
+    const receiverMatches = receiverAcc.endsWith(yourLast4) ||
+                            receiverAcc.endsWith(yourSuffix) ||
+                            (rec.receiverAccount || '').includes(yourLast4);
+
+    const isVerified = apiVerified && hasAmount && receiverMatches;
+
+    console.log('CBE verify result — apiVerified:', apiVerified,
+      '| hasAmount:', hasAmount,
+      '| receiverMatches:', receiverMatches,
+      '| receiverAccount:', rec.receiverAccount,
+      '| amount:', rec.amount,
+      '| status:', rec.status);
 
     res.json({
       ok:              true,
       verified:        isVerified,
+      verifyReason:    !apiVerified       ? 'API did not confirm transaction' :
+                       !hasAmount         ? 'No amount found' :
+                       !receiverMatches   ? 'Payment not sent to HoneyBee account' : 'OK',
       bank:            rec.bank,
       amount:          rec.amount,
       currency:        rec.currency,

@@ -197,8 +197,15 @@ function submitRecharge() {
           deposit.status = 'pending';
           deposit.verifyNote = `CBE verified ETB ${verifyResult.amount} but user claimed ETB ${amount}`;
         }
+
+      } else if (verifyResult && !verifyResult.verified) {
+        // Transaction not verified — could be fake reference
+        deposit.status = 'pending';
+        deposit.verifyNote = verifyResult.verifyReason || 'CBE could not verify this transaction';
+        // Show warning to user
+        toast('⚠️ Transaction could not be verified. It will be reviewed manually.', 'error');
       }
-      // If verification failed or returned no result, fall through to normal pending flow
+      // If verifyResult is null (network error), fall through to pending silently
     }
 
     // ── Normal pending flow (Telebirr or unverified CBE) ──
