@@ -21,27 +21,21 @@ try {
   const { initializeApp, cert, getApps } = require('firebase-admin/app');
   const { getFirestore }                  = require('firebase-admin/firestore');
 
-  // Handle private key — Render may store \n as literal or as real newlines
-  let privateKey = process.env.FIREBASE_PRIVATE_KEY || '';
-  if (privateKey.includes('\\n')) privateKey = privateKey.replace(/\\n/g, '\n');
-  // Strip surrounding quotes if present
-  if (privateKey.startsWith('"')) privateKey = privateKey.slice(1);
-  if (privateKey.endsWith('"'))   privateKey = privateKey.slice(0, -1);
+  let serviceAccount;
+  if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+    console.log('Using FIREBASE_SERVICE_ACCOUNT JSON...');
+    serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT.trim());
+    console.log('Parsed service account for:', serviceAccount.client_email);
+  } else {
+    throw new Error('FIREBASE_SERVICE_ACCOUNT env var not set');
+  }
 
   const apps = getApps();
-  const fbApp = apps.length
-    ? apps[0]
-    : initializeApp({
-        credential: cert({
-          projectId:   process.env.FIREBASE_PROJECT_ID   || 'honeybee-55512',
-          clientEmail: process.env.FIREBASE_CLIENT_EMAIL || '',
-          privateKey
-        })
-      });
+  const fbApp = apps.length ? apps[0] : initializeApp({ credential: cert(serviceAccount) });
   _db = getFirestore(fbApp);
   console.log('✅ Firestore connected for duplicate checks');
 } catch(e) {
-  console.warn('⚠️  Firestore not configured — duplicate check disabled:', e.message);
+  console.error('⚠️  Firestore not configured:', e.message);
 }
 
 /* ══════════════════════════════════════
