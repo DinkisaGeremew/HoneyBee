@@ -749,6 +749,18 @@
 </div><!-- /app-shell -->
 
 <!-- Scripts — load order matters -->
+<script>
+  /* Force kill any old service workers that cache JS files */
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(regs => {
+      regs.forEach(reg => reg.unregister());
+    });
+    caches.keys().then(keys => {
+      keys.filter(k => k !== 'honeybee-v4').forEach(k => caches.delete(k));
+    });
+  }
+</script>
+
 <!-- Firebase CDN (must be first) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
