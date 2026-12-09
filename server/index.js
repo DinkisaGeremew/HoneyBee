@@ -15,6 +15,24 @@ const PORT = process.env.PORT || 3001;
 app.use(express.json());
 app.use(cors({ origin: process.env.ALLOWED_ORIGIN || '*' }));
 
+/* ── Firestore for duplicate-reference checking ── */
+let _db = null;
+try {
+  const { initializeApp, cert } = require('firebase-admin/app');
+  const { getFirestore }        = require('firebase-admin/firestore');
+  const fbApp = initializeApp({
+    credential: cert({
+      projectId:   process.env.FIREBASE_PROJECT_ID   || 'honeybee-55512',
+      clientEmail: process.env.FIREBASE_CLIENT_EMAIL || '',
+      privateKey:  (process.env.FIREBASE_PRIVATE_KEY || '').replace(/\\n/g, '\n')
+    })
+  });
+  _db = getFirestore(fbApp);
+  console.log('✅ Firestore connected for duplicate checks');
+} catch(e) {
+  console.warn('⚠️  Firestore not configured — duplicate check disabled:', e.message);
+}
+
 /* ══════════════════════════════════════
    CBE payment verification proxy
    Forwards to self-hosted ethio-pay-verify.
@@ -271,9 +289,32 @@ app.post('/verify-cbe', async (req, res) => {
   if (!reference_number)
     return res.status(400).json({ ok: false, error: 'Missing reference number' });
 
+  const refNorm = reference_number.trim().toUpperCase();
+
+  // ── Server-side duplicate check via Firestore ──
+  if (_db) {
+    try {
+      const udSnap = await _db.collection('userData').get();
+      let duplicate = false;
+      udSnap.forEach(doc => {
+        const deposits = (doc.data().deposits || []);
+        if (deposits.some(d =>
+          d.txnNumber && d.txnNumber.trim().toUpperCase() === refNorm &&
+          d.status === 'approved'
+        )) duplicate = true;
+      });
+      if (duplicate) {
+        console.warn('Duplicate CBE reference blocked:', refNorm);
+        return res.status(409).json({ ok: false, duplicate: true, error: 'This transaction ID has already been verified and credited.' });
+      }
+    } catch(e) {
+      console.warn('Duplicate check failed (continuing):', e.message);
+    }
+  }
+
   try {
-    console.log('CBE verify request — ref:', reference_number);
-    const result = await verifyCbePayment(reference_number, account_suffix || '');
+    console.log('CBE verify request — ref:', refNorm);
+    const result = await verifyCbePayment(refNorm, account_suffix || '');
     console.log('CBE verify raw result:', JSON.stringify(result).slice(0, 300));
 
     const rec = result.data && result.data[0];

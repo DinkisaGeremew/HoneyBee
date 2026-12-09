@@ -119,7 +119,10 @@ async function verifyCbeDeposit_auto(txnNumber, claimedAmount) {
       body: JSON.stringify({ reference_number: txnNumber, account_suffix: '' })
     });
     const data = await res.json();
-    if (!data.ok || data.queued) return null;  // cannot verify right now
+    if (res.status === 409 || data.duplicate) {
+      return { ok: false, duplicate: true, error: data.error };
+    }
+    if (!data.ok || data.queued) return null;
     return data;
   } catch(e) {
     console.warn('CBE auto-verify failed:', e.message);
@@ -138,6 +141,18 @@ function submitRecharge() {
   if (!method)                 return toast('Please select a payment method', 'error');
   if (!amount || amount < 100) return toast('Minimum deposit is ETB 100', 'error');
   if (!txnNum)                 return toast('Please enter your transaction reference number', 'error');
+
+  // ── Global duplicate reference check (all methods, all statuses) ──
+  const allUsers = loadUsers();
+  const alreadySubmitted = allUsers.some(u => {
+    const ud = loadUserData(u.id);
+    return (ud.deposits || []).some(d =>
+      d.txnNumber && d.txnNumber.trim().toUpperCase() === txnNum.trim().toUpperCase()
+    );
+  });
+  if (alreadySubmitted) {
+    return toast('❌ This transaction ID has already been submitted. Please contact support if this is a mistake.', 'error');
+  }
 
   const methodInfo = PAYMENT_METHODS[method];
   const file = fileInput && fileInput.files[0] ? fileInput.files[0] : null;
@@ -163,7 +178,28 @@ function submitRecharge() {
     if (method === 'cbe') {
       toast('🔍 Verifying payment…', 'default');
 
+      // ── Duplicate check — scan ALL users' deposits for this reference ──
+      const allUsers = loadUsers();
+      const isDuplicate = allUsers.some(u => {
+        const ud = loadUserData(u.id);
+        return (ud.deposits || []).some(d =>
+          d.txnNumber && d.txnNumber.trim().toUpperCase() === txnNum.trim().toUpperCase() &&
+          (d.status === 'approved' || d.autoVerified === true)
+        );
+      });
+
+      if (isDuplicate) {
+        toast('❌ This transaction ID has already been used. Please contact support.', 'error');
+        return;
+      }
+
       const verifyResult = await verifyCbeDeposit_auto(txnNum, amount);
+
+      // Server-side duplicate block
+      if (verifyResult && verifyResult.duplicate) {
+        toast('❌ This transaction ID has already been used and credited.', 'error');
+        return;
+      }
 
       if (verifyResult && verifyResult.verified) {
         const amountMatch = Math.abs((verifyResult.amount || 0) - amount) < 1;
