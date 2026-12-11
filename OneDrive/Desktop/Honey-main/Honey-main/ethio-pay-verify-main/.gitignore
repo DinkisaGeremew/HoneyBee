@@ -1,0 +1,40 @@
+﻿# Environment â€” NEVER commit
+.env
+.env.local
+.env.*.local
+.env.production
+.env.staging
+
+# Dependencies
+node_modules/
+
+# Database â€” real API keys and verification data
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# Debug artifacts â€” real receipt HTML
+debug-receipts/
+receipt-debug.html
+
+# Build output
+dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Test fixtures with real receipt data
+test-fixtures.json
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# One-off scripts
+*.ps1

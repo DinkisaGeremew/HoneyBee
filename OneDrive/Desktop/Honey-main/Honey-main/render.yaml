@@ -1,0 +1,64 @@
+services:
+  - type: web
+    name: honeybee
+    runtime: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node index.js
+    envVars:
+      - key: PORT
+        value: 3000
+      - key: ALLOWED_ORIGIN
+        value: "*"
+
+      # Admin email alerts (Gmail API)
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PANEL_URL
+        sync: false
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
+        sync: false
+
+      # Firebase Admin SDK — server-side duplicate check
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+
+      # Firebase Client SDK — cloud Firestore persistence
+      - key: FIREBASE_API_KEY
+        sync: false
+      - key: FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_STORAGE_BUCKET
+        sync: false
+      - key: FIREBASE_MESSAGING_SENDER_ID
+        sync: false
+      - key: FIREBASE_APP_ID
+        sync: false
+
+      # Payment verification (optional EPV proxy)
+      - key: CBE_ACCOUNT_SUFFIX
+        sync: false
+      - key: CBE_ACCOUNT_FULL
+        sync: false
+      - key: CBE_ACCOUNT_NAME
+        value: Dinkisa Geremew
+      - key: TELEBIRR_ACCOUNT
+        value: "0927333140"
+      - key: TELEBIRR_ACCOUNT_NAME
+        value: Dinkisa Geremew
+      - key: EPV_BASE_URL
+        sync: false
+      - key: EPV_API_KEY
+        sync: false
+
+      # Render keep-alive (set to your service URL after first deploy)
+      - key: RENDER_EXTERNAL_URL
+        sync: false

@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HoneyBee — Admin Dashboard</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #F3F4F6; color: #1A1A1A; min-height: 100vh; }
+
+    /* LOGIN */
+    #admin-login-page {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(160deg, #FFF3DC 0%, #FDE68A 40%, #F5A623 100%); padding: 24px;
+    }
+    .login-card { background:#fff; border-radius:20px; padding:40px 32px; width:100%; max-width:380px; box-shadow:0 8px 40px rgba(0,0,0,.14); }
+    .login-logo { text-align:center; margin-bottom:28px; }
+    .login-logo span { font-size:52px; display:block; margin-bottom:8px; }
+    .login-logo h1 { font-size:22px; font-weight:800; color:#D4881A; }
+    .login-logo p  { font-size:12px; color:#6B7280; margin-top:3px; }
+    .lf-group { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
+    .lf-group label { font-size:13px; font-weight:600; }
+    .lf-group input { padding:12px 14px; border:1.5px solid #E5E7EB; border-radius:12px; font-size:14px; outline:none; font-family:inherit; }
+    .lf-group input:focus { border-color:#F5A623; }
+    .login-btn { width:100%; padding:14px; background:linear-gradient(135deg,#F5A623,#D4881A); color:#fff; font-size:14px; font-weight:700; border-radius:12px; border:none; cursor:pointer; font-family:inherit; }
+    .login-error { color:#EF4444; font-size:12px; text-align:center; margin-top:10px; min-height:18px; }
+
+    /* APP SHELL */
+    #admin-app { display:none; min-height:100vh; }
+
+    /* SIDEBAR */
+    #admin-sidebar {
+      position:fixed; top:0; left:0; bottom:0; width:240px; z-index:200;
+      background:linear-gradient(180deg,#1A1A2E 0%,#16213E 100%);
+      display:flex; flex-direction:column; transition:transform .28s ease;
+    }
+    .sidebar-brand { padding:22px 20px 18px; border-bottom:1px solid rgba(255,255,255,.08); display:flex; align-items:center; gap:10px; }
+    .sidebar-brand-icon { font-size:32px; }
+    .sidebar-brand-text h2 { font-size:17px; font-weight:800; color:#F5A623; }
+    .sidebar-brand-text p  { font-size:10px; color:rgba(255,255,255,.4); margin-top:1px; }
+    .sidebar-nav { flex:1; padding:16px 12px; display:flex; flex-direction:column; gap:4px; overflow-y:auto; }
+    .nav-label { font-size:10px; font-weight:700; color:rgba(255,255,255,.3); text-transform:uppercase; letter-spacing:.8px; padding:10px 8px 4px; }
+    .nav-item {
+      display:flex; align-items:center; gap:10px; padding:11px 14px; border-radius:10px;
+      font-size:13px; font-weight:600; color:rgba(255,255,255,.65);
+      cursor:pointer; border:none; background:none; font-family:inherit; text-align:left; width:100%;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .nav-item:hover, .nav-item:active { background:rgba(255,255,255,.07); color:#fff; }
+    .nav-item.active { background:linear-gradient(135deg,#F5A623,#D4881A); color:#fff; }
+    .nav-icon { font-size:16px; width:20px; text-align:center; flex-shrink:0; }
+    .nav-badge { margin-left:auto; background:#EF4444; color:#fff; font-size:10px; font-weight:700; border-radius:9999px; min-width:18px; height:18px; display:flex; align-items:center; justify-content:center; padding:0 5px; }
+    .nav-badge.hidden { display:none; }
+    .nav-divider { border:none; border-top:1px solid rgba(255,255,255,.07); margin:8px 0; }
+    .nav-item.danger { color:#FCA5A5; }
+    .nav-item.danger:hover { background:rgba(239,68,68,.15); }
+
+    /* OVERLAY */
+    #sidebar-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:199; }
+    #sidebar-overlay.open { display:block; }
+
+    /* MAIN */
+    #admin-main { margin-left:240px; min-height:100vh; display:flex; flex-direction:column; }
+    #admin-topbar { background:#fff; padding:14px 24px; display:flex; align-items:center; gap:14px; border-bottom:1px solid #E5E7EB; position:sticky; top:0; z-index:100; box-shadow:0 1px 8px rgba(0,0,0,.06); }
+    .topbar-hamburger { display:none; background:none; border:none; font-size:22px; cursor:pointer; color:#1A1A2E; padding:4px; }
+    .topbar-title { font-size:16px; font-weight:800; color:#1A1A2E; flex:1; }
+    .topbar-stats { display:flex; gap:12px; }
+    .topbar-stat { background:#FFFBF0; border:1px solid #FDE68A; border-radius:10px; padding:6px 14px; text-align:center; }
+    .topbar-stat-val { font-size:15px; font-weight:800; color:#D4881A; display:block; }
+    .topbar-stat-lbl { font-size:10px; color:#6B7280; }
+
+    /* CONTENT */
+    #admin-content { flex:1; padding:24px; }
+    .admin-section { display:none; }
+    .admin-section.active { display:block; }
+    .section-head { font-size:18px; font-weight:800; color:#1A1A1A; margin-bottom:20px; display:flex; align-items:center; gap:8px; }
+
+    /* CARDS */
+    .card { background:#fff; border-radius:14px; padding:20px; margin-bottom:16px; box-shadow:0 2px 12px rgba(0,0,0,.06); border:1px solid #F3F4F6; }
+    .deposit-card { border-left:4px solid #E5E7EB; }
+    .deposit-card.pending  { border-left-color:#F59E0B; }
+    .deposit-card.approved { border-left-color:#22C55E; }
+    .deposit-card.rejected { border-left-color:#EF4444; }
+    .deposit-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; }
+    .deposit-user { font-size:15px; font-weight:700; }
+    .deposit-phone { font-size:12px; color:#6B7280; margin-top:2px; }
+    .status-badge { padding:3px 10px; border-radius:9999px; font-size:11px; font-weight:700; }
+    .status-badge.pending  { background:#FEF3C7; color:#92400E; }
+    .status-badge.approved { background:#DCFCE7; color:#15803D; }
+    .status-badge.rejected { background:#FEE2E2; color:#991B1B; }
+    .deposit-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+    .deposit-field { background:#F9FAFB; border-radius:8px; padding:8px 10px; }
+    .deposit-field-label { font-size:10px; color:#6B7280; text-transform:uppercase; letter-spacing:.3px; margin-bottom:2px; }
+    .deposit-field-value { font-size:13px; font-weight:600; word-break:break-all; }
+    .deposit-amount { font-size:18px; font-weight:800; color:#D4881A; }
+    .deposit-screenshot { width:100%; max-height:180px; object-fit:contain; border-radius:8px; border:1px solid #E5E7EB; margin-bottom:12px; background:#F9FAFB; cursor:zoom-in; display:block; }
+    .no-screenshot { text-align:center; padding:12px; background:#F9FAFB; border-radius:8px; font-size:12px; color:#6B7280; margin-bottom:12px; }
+    .deposit-actions { display:flex; gap:8px; }
+    .btn-approve { flex:1; padding:10px; background:#22C55E; color:#fff; font-size:13px; font-weight:700; border-radius:10px; border:none; cursor:pointer; font-family:inherit; }
+    .btn-reject  { flex:1; padding:10px; background:#EF4444; color:#fff; font-size:13px; font-weight:700; border-radius:10px; border:none; cursor:pointer; font-family:inherit; }
+    .reviewed-info { font-size:12px; color:#6B7280; text-align:center; padding-top:6px; }
+
+    /* FILTER TABS */
+    .filter-tabs { display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap; }
+    .filter-tab { padding:7px 16px; border-radius:9999px; font-size:13px; font-weight:600; border:1.5px solid #E5E7EB; background:#fff; color:#6B7280; cursor:pointer; font-family:inherit; }
+    .filter-tab.active { background:#1A1A2E; color:#fff; border-color:#1A1A2E; }
+
+    /* USERS TABLE */
+    .search-box { width:100%; padding:11px 16px; border:1.5px solid #E5E7EB; border-radius:9999px; font-size:13px; outline:none; font-family:inherit; margin-bottom:16px; }
+    .search-box:focus { border-color:#F5A623; }
+    .table-wrap { overflow-x:auto; border-radius:12px; border:1px solid #E5E7EB; background:#fff; }
+    .users-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .users-table th { text-align:left; padding:11px 14px; background:#F9FAFB; color:#6B7280; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.3px; border-bottom:1px solid #E5E7EB; white-space:nowrap; }
+    .users-table td { padding:11px 14px; border-bottom:1px solid #F3F4F6; vertical-align:middle; }
+    .users-table tr:last-child td { border-bottom:none; }
+    .btn-manage { padding:5px 12px; background:#EFF6FF; color:#1D4ED8; font-size:11px; font-weight:700; border-radius:8px; border:none; cursor:pointer; font-family:inherit; white-space:nowrap; }
+
+    /* MANAGE CARDS */
+    .manage-card { background:#fff; border-radius:14px; padding:24px; margin-bottom:16px; box-shadow:0 2px 12px rgba(0,0,0,.06); border:1px solid #F3F4F6; max-width:520px; }
+    .manage-card-title { font-size:15px; font-weight:800; color:#1A1A1A; margin-bottom:4px; }
+    .manage-card-sub { font-size:12px; color:#6B7280; margin-bottom:18px; }
+    .mf-group { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
+    .mf-group label { font-size:12px; font-weight:600; color:#374151; }
+    .mf-group input { padding:11px 14px; border:1.5px solid #E5E7EB; border-radius:10px; font-size:14px; outline:none; font-family:inherit; }
+    .mf-group input:focus { border-color:#F5A623; }
+    .mf-row { display:flex; gap:8px; }
+    .btn-primary-sm { padding:11px 20px; background:linear-gradient(135deg,#F5A623,#D4881A); color:#fff; font-size:13px; font-weight:700; border-radius:10px; border:none; cursor:pointer; font-family:inherit; white-space:nowrap; }
+    .inline-msg { font-size:12px; font-weight:600; padding:9px 14px; border-radius:8px; margin-top:10px; display:none; }
+    .inline-msg.success { background:#DCFCE7; color:#15803D; display:block; }
+    .inline-msg.error   { background:#FEE2E2; color:#991B1B; display:block; }
+    .found-user-box { background:#F0FDF4; border:1.5px solid #86EFAC; border-radius:10px; padding:12px 14px; margin:10px 0; display:none; }
+    .found-user-box.visible { display:block; }
+    .found-user-name { font-size:14px; font-weight:700; color:#15803D; }
+    .found-user-phone { font-size:12px; color:#6B7280; margin-top:2px; }
+
+    /* USER EDIT MODAL */
+    #user-edit-modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:9000; align-items:center; justify-content:center; padding:20px; }
+    #user-edit-modal.open { display:flex; }
+    .ue-box { background:#fff; border-radius:18px; padding:24px; width:100%; max-width:380px; box-shadow:0 8px 40px rgba(0,0,0,.18); }
+    .ue-title { font-size:16px; font-weight:800; margin-bottom:2px; }
+    .ue-sub   { font-size:12px; color:#6B7280; margin-bottom:18px; }
+    .ue-field { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; }
+    .ue-field label { font-size:12px; font-weight:600; color:#374151; }
+    .ue-field input { padding:10px 12px; border:1.5px solid #E5E7EB; border-radius:10px; font-size:13px; font-family:inherit; outline:none; }
+    .ue-field input:focus { border-color:#F5A623; }
+    .ue-divider { border:none; border-top:1px solid #F3F4F6; margin:14px 0; }
+    .ue-danger-title { font-size:11px; font-weight:700; color:#DC2626; text-transform:uppercase; letter-spacing:.3px; margin-bottom:10px; }
+    .ue-actions { display:flex; gap:8px; }
+    .btn-ue-save   { flex:1; padding:11px; background:linear-gradient(135deg,#F5A623,#D4881A); color:#fff; font-size:13px; font-weight:700; border-radius:10px; border:none; cursor:pointer; font-family:inherit; }
+    .btn-ue-cancel { flex:1; padding:11px; background:#F3F4F6; color:#374151; font-size:13px; font-weight:600; border-radius:10px; border:none; cursor:pointer; font-family:inherit; }
+
+    /* LIGHTBOX */
+    #screenshot-lightbox { display:none; position:fixed; inset:0; background:rgba(0,0,0,.88); z-index:9999; align-items:center; justify-content:center; padding:20px; cursor:zoom-out; }
+    #screenshot-lightbox.open { display:flex; }
+    #screenshot-lightbox img { max-width:100%; max-height:90vh; border-radius:10px; object-fit:contain; }
+    #lightbox-close { position:absolute; top:16px; right:16px; background:rgba(255,255,255,.15); border:none; color:#fff; font-size:24px; cursor:pointer; width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-family:inherit; }
+
+    /* TOAST */
+    #admin-toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); padding:12px 24px; background:#1A1A1A; color:#fff; font-size:13px; font-weight:600; border-radius:9999px; box-shadow:0 4px 20px rgba(0,0,0,.22); opacity:0; pointer-events:none; transition:opacity .25s; white-space:nowrap; z-index:9999; }
+    #admin-toast.show { opacity:1; }
+    #admin-toast.success { background:#166534; }
+    #admin-toast.error   { background:#EF4444; }
+
+    /* MISC */
+    .empty-state { text-align:center; padding:48px 16px; color:#6B7280; }
+    .empty-state-icon { font-size:48px; margin-bottom:12px; display:block; }
+    .refresh-btn { padding:7px 14px; background:#F9FAFB; border:1.5px solid #E5E7EB; border-radius:9999px; font-size:12px; font-weight:600; color:#6B7280; cursor:pointer; font-family:inherit; margin-left:auto; }
+
+    /* MOBILE */
+    @media (max-width: 768px) {
+      #admin-sidebar { transform:translateX(-100%); }
+      #admin-sidebar.open { transform:translateX(0); }
+      #admin-main { margin-left:0; }
+      .topbar-hamburger { display:block; }
+      .topbar-stats { display:none; }
+      .deposit-grid { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- LOGIN PAGE -->
+<div id="admin-login-page">
+  <div class="login-card">
+    <div class="login-logo">
+      <span>🐝</span>
+      <h1>HoneyBee Admin</h1>
+      <p>Management Dashboard</p>
+    </div>
+    <div class="lf-group">
+      <label for="admin-username">Username</label>
+      <input type="text" id="admin-username" placeholder="admin" autocomplete="username" />
+    </div>
+    <div class="lf-group">
+      <label for="admin-password">Password</label>
+      <input type="password" id="admin-password" placeholder="••••••••" autocomplete="current-password" />
+    </div>
+    <button type="button" class="login-btn" id="admin-login-btn">🔑 Login to Dashboard</button>
+    <div class="login-error" id="admin-login-error"></div>
+  </div>
+</div>
+
+<!-- ADMIN APP -->
+<div id="admin-app">
+
+  <aside id="admin-sidebar">
+    <div class="sidebar-brand">
+      <span class="sidebar-brand-icon">🐝</span>
+      <div class="sidebar-brand-text"><h2>HoneyBee</h2><p>Admin Dashboard</p></div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-label">Main</div>
+      <button type="button" class="nav-item active" data-section="users">
+        <span class="nav-icon">👥</span> Users
+        <span class="nav-badge hidden" id="badge-users"></span>
+      </button>
+      <button type="button" class="nav-item" data-section="payments">
+        <span class="nav-icon">✅</span> Verify Payment
+        <span class="nav-badge hidden" id="badge-pending"></span>
+      </button>
+      <button type="button" class="nav-item" data-section="withdrawals">
+        <span class="nav-icon">💸</span> Withdrawals
+        <span class="nav-badge hidden" id="badge-withdrawals"></span>
+      </button>
+      <hr class="nav-divider" />
+      <div class="nav-label">Account</div>
+      <button type="button" class="nav-item" data-section="change-my-pw">
+        <span class="nav-icon">🔒</span> Change Password
+      </button>
+      <button type="button" class="nav-item" data-section="reset-user-pw">
+        <span class="nav-icon">🔑</span> Reset User Password
+      </button>
+      <hr class="nav-divider" />
+      <button type="button" class="nav-item danger" id="admin-logout-btn">
+        <span class="nav-icon">🚪</span> Logout
+      </button>
+    </nav>
+  </aside>
+
+  <div id="sidebar-overlay"></div>
+
+  <div id="admin-main">
+    <div id="admin-topbar">
+      <button type="button" class="topbar-hamburger" id="hamburger-btn">☰</button>
+      <div class="topbar-title" id="topbar-title">Users</div>
+      <div class="topbar-stats">
+        <div class="topbar-stat"><span class="topbar-stat-val" id="stat-users">0</span><span class="topbar-stat-lbl">Users</span></div>
+        <div class="topbar-stat"><span class="topbar-stat-val" id="stat-pending">0</span><span class="topbar-stat-lbl">Pending</span></div>
+        <div class="topbar-stat"><span class="topbar-stat-val" id="stat-total-dep">ETB 0</span><span class="topbar-stat-lbl">Approved</span></div>
+      </div>
+    </div>
+
+    <div id="admin-content">
+
+      <!-- USERS -->
+      <section class="admin-section active" id="section-users">
+        <div class="section-head">👥 Registered Users</div>
+        <input class="search-box" id="search-users" placeholder="🔍 Search by name or phone…" />
+        <div class="table-wrap">
+          <table class="users-table">
+            <thead><tr><th>#</th><th>Name &amp; Phone</th><th>Balance</th><th>Status</th><th>Joined</th><th>Action</th></tr></thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- PAYMENTS -->
+      <section class="admin-section" id="section-payments">
+        <div style="display:flex;align-items:center;margin-bottom:18px;">
+          <div class="section-head" style="margin-bottom:0">✅ Verify Payments</div>
+          <button type="button" class="refresh-btn" id="refresh-payments-btn">🔄 Refresh</button>
+        </div>
+        <div class="filter-tabs">
+          <button type="button" class="filter-tab active" data-filter="pending">⏳ Pending</button>
+          <button type="button" class="filter-tab" data-filter="approved">✅ Approved</button>
+          <button type="button" class="filter-tab" data-filter="rejected">❌ Rejected</button>
+        </div>
+        <div id="payments-list"></div>
+      </section>
+
+      <!-- WITHDRAWALS -->
+      <section class="admin-section" id="section-withdrawals">
+        <div style="display:flex;align-items:center;margin-bottom:18px;">
+          <div class="section-head" style="margin-bottom:0">💸 Withdrawal Requests</div>
+          <button type="button" class="refresh-btn" id="refresh-withdrawals-btn">🔄 Refresh</button>
+        </div>
+        <div class="filter-tabs">
+          <button type="button" class="filter-tab active" data-wfilter="pending">⏳ Pending</button>
+          <button type="button" class="filter-tab" data-wfilter="completed">✅ Completed</button>
+        </div>
+        <div id="withdrawals-list"></div>
+      </section>
+
+      <!-- CHANGE PASSWORD -->
+      <section class="admin-section" id="section-change-my-pw">
+        <div class="section-head">🔒 Change Admin Password</div>
+        <div class="manage-card">
+          <div class="manage-card-title">🔒 Update Your Password</div>
+          <div class="manage-card-sub">Change the password you use to login to this admin panel.</div>
+          <div class="mf-group"><label>Current Password</label><input type="password" id="cmp-current" placeholder="Enter current password" /></div>
+          <div class="mf-group"><label>New Password</label><input type="password" id="cmp-new" placeholder="Min. 6 characters" /></div>
+          <div class="mf-group"><label>Confirm New Password</label><input type="password" id="cmp-confirm" placeholder="Re-enter new password" /></div>
+          <button type="button" class="btn-primary-sm" id="cmp-save-btn">🔒 Update Password</button>
+          <div class="inline-msg" id="cmp-msg"></div>
+        </div>
+      </section>
+
+      <!-- RESET USER PASSWORD -->
+      <section class="admin-section" id="section-reset-user-pw">
+        <div class="section-head">🔑 Reset User Password</div>
+        <div class="manage-card">
+          <div class="manage-card-title">🔍 Find User by Phone</div>
+          <div class="manage-card-sub">Search by phone number (without +251), then set a new password.</div>
+          <div class="mf-group">
+            <label>Phone Number</label>
+            <div class="mf-row">
+              <input type="tel" id="rup-phone" placeholder="e.g. 912345678" maxlength="10" style="flex:1;" />
+              <button type="button" class="btn-primary-sm" id="rup-find-btn">🔍 Find</button>
+            </div>
+          </div>
+          <div class="inline-msg" id="rup-find-msg"></div>
+          <div class="found-user-box" id="rup-found-box">
+            <div class="found-user-name" id="rup-found-name"></div>
+            <div class="found-user-phone" id="rup-found-phone"></div>
+          </div>
+          <div id="rup-pw-section" style="display:none;margin-top:14px;">
+            <div class="mf-group"><label>New Password</label><input type="text" id="rup-new-pw" placeholder="Enter new password (min 6 chars)" autocomplete="off" /></div>
+            <button type="button" class="btn-primary-sm" id="rup-reset-btn">🔑 Reset Password</button>
+            <div class="inline-msg" id="rup-reset-msg"></div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- USER EDIT MODAL -->
+<div id="user-edit-modal">
+  <div class="ue-box">
+    <div class="ue-title" id="ue-title">Manage User</div>
+    <div class="ue-sub" id="ue-subtitle">+251 xxxxxxxxx</div>
+    <div class="ue-field">
+      <label>New Password</label>
+      <input type="text" id="ue-new-pw" placeholder="Enter new password (min 6 chars)" autocomplete="off" />
+    </div>
+    <button type="button" class="btn-ue-save" id="ue-save-pw-btn" style="width:100%;margin-bottom:14px;">🔑 Reset Password</button>
+    <hr class="ue-divider" />
+    <div class="ue-danger-title">⚠️ Danger Zone</div>
+    <div class="ue-actions">
+      <button type="button" class="btn-ue-cancel" id="ue-toggle-status-btn">🚫 Deactivate</button>
+      <button type="button" class="btn-ue-cancel" id="ue-close-btn">✕ Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- WITHDRAWAL CONFIRM DIALOG -->
+<div id="withdrawal-confirm-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9100;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#fff;border-radius:18px;padding:28px 24px;width:100%;max-width:400px;box-shadow:0 8px 40px rgba(0,0,0,.18);">
+    <div style="text-align:center;margin-bottom:20px;">
+      <div style="font-size:48px;line-height:1;margin-bottom:8px;">💸</div>
+      <div style="font-size:17px;font-weight:800;color:#1A1A1A;">Confirm Payment</div>
+      <div style="font-size:12px;color:#6B7280;margin-top:4px;">Please verify all details before confirming</div>
+    </div>
+
+    <div style="background:#F9FAFB;border-radius:12px;padding:16px;margin-bottom:18px;display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #F3F4F6;padding-bottom:10px;">
+        <span style="font-size:12px;color:#6B7280;">👤 User</span>
+        <strong style="font-size:14px;color:#1A1A1A;" id="wc-user-name">—</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #F3F4F6;padding-bottom:10px;">
+        <span style="font-size:12px;color:#6B7280;">📱 Phone</span>
+        <strong style="font-size:14px;color:#1A1A1A;" id="wc-user-phone">—</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #F3F4F6;padding-bottom:10px;">
+        <span style="font-size:12px;color:#6B7280;">💰 Amount</span>
+        <strong style="font-size:16px;color:#D4881A;" id="wc-amount">—</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #F3F4F6;padding-bottom:10px;">
+        <span style="font-size:12px;color:#6B7280;">🏦 Method</span>
+        <strong style="font-size:14px;color:#1A1A1A;" id="wc-method">—</strong>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:12px;color:#6B7280;">🔢 Account / Phone</span>
+        <strong style="font-size:14px;color:#1D4ED8;" id="wc-account">—</strong>
+      </div>
+    </div>
+
+    <div style="background:#FEF3C7;border-radius:10px;padding:12px;margin-bottom:18px;font-size:12px;color:#92400E;text-align:center;">
+      ⚠️ Only confirm after you have <strong>actually sent</strong> the payment to this account.
+    </div>
+
+    <div style="display:flex;gap:10px;">
+      <button type="button" id="wc-cancel-btn" style="flex:1;padding:12px;background:#F3F4F6;color:#374151;font-size:13px;font-weight:700;border-radius:10px;border:none;cursor:pointer;font-family:inherit;">✕ Cancel</button>
+      <button type="button" id="wc-confirm-btn" style="flex:1;padding:12px;background:linear-gradient(135deg,#22C55E,#16A34A);color:#fff;font-size:13px;font-weight:700;border-radius:10px;border:none;cursor:pointer;font-family:inherit;">✅ Yes, I Paid</button>
+    </div>
+  </div>
+</div>
+
+<!-- CBE VERIFY MODAL -->
+<div id="cbe-verify-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9200;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:#fff;border-radius:18px;padding:28px 24px;width:100%;max-width:420px;box-shadow:0 8px 40px rgba(0,0,0,.18);">
+    <div style="text-align:center;margin-bottom:20px;">
+      <div style="font-size:48px;line-height:1;margin-bottom:8px;">🔍</div>
+      <div style="font-size:17px;font-weight:800;color:#1A1A1A;">CBE Payment Verification</div>
+      <div style="font-size:12px;color:#6B7280;margin-top:4px;" id="cv-deposit-info">—</div>
+    </div>
+
+    <div id="cv-result-box" style="display:none;background:#F9FAFB;border-radius:12px;padding:16px;margin-bottom:16px;display:flex;flex-direction:column;gap:10px;"></div>
+
+    <div style="display:flex;gap:10px;">
+      <button type="button" id="cv-close-btn" style="flex:1;padding:12px;background:#F3F4F6;color:#374151;font-size:13px;font-weight:700;border-radius:10px;border:none;cursor:pointer;font-family:inherit;">✕ Close</button>
+      <button type="button" id="cv-approve-btn" style="flex:1;padding:12px;background:linear-gradient(135deg,#22C55E,#16A34A);color:#fff;font-size:13px;font-weight:700;border-radius:10px;border:none;cursor:pointer;font-family:inherit;display:none;">✅ Approve Anyway</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div id="screenshot-lightbox">
+  <button type="button" id="lightbox-close">✕</button>
+  <img id="lightbox-img" src="" alt="Screenshot" />
+</div>
+
+<!-- TOAST -->
+<div id="admin-toast"></div>
+
+<script src="/firebase-config.js"></script>
+<script>
+/* ── CONSTANTS ── */
+const USERS_KEY             = 'honeybee_users';
+const SESSION_KEY           = 'honeybee_session';
+const ADMIN_AUTH            = 'hb_admin_auth';
+const ADMIN_CUSTOM_PASS_KEY = 'hb_admin_custom_pass';
+const ADMIN_USER            = 'admin';
+const ADMIN_PASS_DEFAULT    = 'honeybee2024';
+
+function getAdminPass() {
+  return sessionStorage.getItem(ADMIN_CUSTOM_PASS_KEY) || ADMIN_PASS_DEFAULT;
+}
+
+/* ══════════════════════════════════════
+   DATA LAYER
+   Primary:  Firestore (loaded dynamically)
+   Fallback: localStorage (always works)
+   Login button is NEVER blocked.
+══════════════════════════════════════ */
+const _FB = (typeof window !== 'undefined' && window.__FIREBASE_CONFIG__) || {};
+
+let _db            = null;   // Firestore instance, null until loaded
+let _uCache        = [];     // users array
+let _udCache       = {};     // userId -> userData
+
+/* ── localStorage helpers (always available) ── */
+function _lsUsers()       { try { return JSON.parse(localStorage.getItem(USERS_KEY)||'[]'); } catch(e){ return []; } }
+function _lsUD(id)        { try { return JSON.parse(localStorage.getItem('honeybee_user_'+id)||'{}'); } catch(e){ return {}; } }
+function _lsSaveUsers(u)  { localStorage.setItem(USERS_KEY, JSON.stringify(u)); }
+function _lsSaveUD(id, d) { localStorage.setItem('honeybee_user_'+id, JSON.stringify(d)); }
+
+/* ── Seed cache from localStorage immediately (synchronous, instant) ── */
+_uCache = _lsUsers();
+_uCache.forEach(u => { _udCache[u.id] = _lsUD(u.id); });
+
+/* ── Public API ── */
+function getAllUsers()      { return _uCache.slice(); }
+function getUserData(id)   { return _udCache[id] || {}; }
+
+function saveAllUsers(users) {
+  _uCache = users;
+  _lsSaveUsers(users);
+  if (_db) users.forEach(u => { const {id,...r}=u; _db.collection('users').doc(id).set(r).catch(()=>{}); });
+}
+
+function saveUserData(id, d) {
+  _udCache[id] = d;
+  _lsSaveUD(id, d);
+  if (_db) _db.collection('userData').doc(id).set(d).catch(()=>{});
+}
+
+/* ── Reload from Firestore (called by Refresh buttons) ── */
+async function _reloadAll() {
+  if (!_db) return;
+  try {
+    const us = await _db.collection('users').get();
+    _uCache  = us.docs.map(d => ({ id: d.id, ...d.data() }));
+    _lsSaveUsers(_uCache); // keep localStorage in sync
+    const uds = await _db.collection('userData').get();
+    _udCache  = {};
+    uds.docs.forEach(d => {
+      _udCache[d.id] = d.data();
+      _lsSaveUD(d.id, d.data()); // keep localStorage in sync
+    });
+    console.log('Admin: reloaded', _uCache.length, 'users from Firestore');
+  } catch(e) {
+    console.warn('Admin: Firestore reload failed —', e.message);
+  }
+}
+
+/* ── Load Firebase dynamically AFTER login button is ready ── */
+function _loadFirebase() {
+  if (!_FB || !_FB.apiKey || !_FB.projectId) {
+    console.warn('Admin: Firebase config not set — using localStorage');
+    return;
+  }
+  // Load app-compat
+  const s1 = document.createElement('script');
+  s1.src = 'https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js';
+  s1.onload = () => {
+    // Load firestore-compat after app loads
+    const s2 = document.createElement('script');
+    s2.src = 'https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js';
+    s2.onload = () => {
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(_FB);
+        _db = firebase.firestore();
+        // Sync Firestore -> local cache in background
+        _reloadAll().then(() => {
+          if (sessionStorage.getItem(ADMIN_AUTH) === '1') {
+            refreshStats();
+            renderUsers();
+          }
+        });
+      } catch(e) {
+        console.warn('Admin: Firebase setup failed —', e.message);
+      }
+    };
+    s2.onerror = () => console.warn('Admin: firestore-compat failed to load');
+    document.head.appendChild(s2);
+  };
+  s1.onerror = () => console.warn('Admin: firebase-app-compat failed to load');
+  document.head.appendChild(s1);
+}
+
+function simpleHash(str) { let h=0; for(let i=0;i<str.length;i++){h=((h<<5)-h)+str.charCodeAt(i);h|=0;} return h.toString(16); }
+function fmt(n) { return 'ETB ' + Number(n||0).toLocaleString('en-US',{maximumFractionDigits:2}); }
+function fmtDate(iso) { if(!iso) return '—'; return new Date(iso).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}); }
+function esc(s) { if(!s) return '—'; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function showMsg(el, text, type) { el.textContent=text; el.className='inline-msg '+type; setTimeout(()=>{if(el.textContent===text)el.className='inline-msg';},4000); }
+
+function getAllDeposits() {
+  const all = [];
+  getAllUsers().forEach(u => { (getUserData(u.id).deposits || []).forEach(d => all.push(d)); });
+  return all;
+}
+function getAllWithdrawals() {
+  const all = [];
+  getAllUsers().forEach(u => { (getUserData(u.id).withdrawals || []).forEach(w => all.push(w)); });
+  return all;
+}
+
+/* ── TOAST ── */
+let _toastTimer;
+function adminToast(msg, type) {
+  const el = document.getElementById('admin-toast');
+  el.textContent = msg;
+  el.className = 'show' + (type ? ' ' + type : '');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { el.className = ''; }, 3200);
+}
+
+/* ── STATS ── */
+function refreshStats() {
+  const users    = getAllUsers();
+  const deposits = getAllDeposits();
+  const pending  = deposits.filter(d => d.status === 'pending');
+  const approved = deposits.filter(d => d.status === 'approved');
+  document.getElementById('stat-users').textContent     = users.length;
+  document.getElementById('stat-pending').textContent   = pending.length;
+  document.getElementById('stat-total-dep').textContent = fmt(approved.reduce((s,d)=>s+(d.amount||0),0));
+
+  const bp = document.getElementById('badge-pending');
+  bp.textContent = pending.length > 9 ? '9+' : pending.length;
+  bp.classList.toggle('hidden', pending.length === 0);
+
+  const pendingW = getAllWithdrawals().filter(w => w.status === 'pending');
+  const bw = document.getElementById('badge-withdrawals');
+  bw.textContent = pendingW.length > 9 ? '9+' : pendingW.length;
+  bw.classList.toggle('hidden', pendingW.length === 0);
+}
+
+/* ── NAVIGATION ── */
+const SECTION_TITLES = { users:'Users', payments:'Verify Payment', withdrawals:'Withdrawals', 'change-my-pw':'Change Password', 'reset-user-pw':'Reset User Password' };
+
+function navigateTo(section) {
+  document.querySelectorAll('.nav-item[data-section]').forEach(b => b.classList.toggle('active', b.dataset.section === section));
+  document.querySelectorAll('.admin-section').forEach(s => s.classList.remove('active'));
+  const target = document.getElementById('section-' + section);
+  if (target) target.classList.add('active');
+  document.getElementById('topbar-title').textContent = SECTION_TITLES[section] || section;
+  if (section === 'users')       renderUsers();
+  if (section === 'payments')    renderPayments();
+  if (section === 'withdrawals') renderWithdrawals();
+  closeSidebar();
+}
+
+function closeSidebar() {
+  document.getElementById('admin-sidebar').classList.remove('open');
+  document.getElementById('sidebar-overlay').classList.remove('open');
+}
+
+/* ── RENDER USERS ── */
+function renderUsers() {
+  refreshStats();
+  const query = (document.getElementById('search-users').value || '').toLowerCase();
+  const users = getAllUsers().filter(u => (u.name||'').toLowerCase().includes(query) || (u.phone||'').includes(query));
+  const tbody = document.getElementById('users-tbody');
+  if (users.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:32px;color:#6B7280;">No users found.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = users.map((u, i) => {
+    const ud = getUserData(u.id);
+    const active = !u.deactivated;
+    const badge = active
+      ? '<span style="background:#DCFCE7;color:#15803D;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:700;">✅ Active</span>'
+      : '<span style="background:#FEE2E2;color:#991B1B;padding:2px 8px;border-radius:9999px;font-size:11px;font-weight:700;">🚫 Inactive</span>';
+    return '<tr>'
+      + '<td style="color:#9CA3AF;font-size:12px;">' + (i+1) + '</td>'
+      + '<td><strong>' + esc(u.name) + '</strong><div style="font-size:11px;color:#9CA3AF;">+251 ' + esc(u.phone) + '</div></td>'
+      + '<td><strong>' + fmt(ud.balance||0) + '</strong></td>'
+      + '<td>' + badge + '</td>'
+      + '<td style="color:#6B7280;font-size:11px;">' + fmtDate(u.createdAt) + '</td>'
+      + '<td><button type="button" class="btn-manage" onclick="openUserEdit(\'' + u.id + '\')">⚙️ Manage</button></td>'
+      + '</tr>';
+  }).join('');
+}
+
+/* ── RENDER PAYMENTS ── */
+let _payFilter = 'pending';
+function renderPayments() {
+  refreshStats();
+  const deposits = getAllDeposits().filter(d => d.status === _payFilter);
+  const list = document.getElementById('payments-list');
+  const isAction = _payFilter === 'pending';
+  if (deposits.length === 0) {
+    list.innerHTML = '<div class="empty-state"><span class="empty-state-icon">' + (isAction?'🎉':'📭') + '</span><p>' + (isAction?'No pending deposits — all clear!':'Nothing here yet.') + '</p></div>';
+    return;
+  }
+  list.innerHTML = deposits.map(d => {
+    const screenshot = d.screenshot
+      ? '<img class="deposit-screenshot" src="' + d.screenshot + '" alt="Screenshot" onclick="openLightbox(\'' + d.id + '\')" />'
+      : '<div class="no-screenshot">📷 No screenshot</div>';
+    const isCbe = (d.method === 'cbe' || (d.methodLabel||'').toLowerCase().includes('cbe'));
+    const verifyBtn = (isAction && isCbe)
+      ? '<button type="button" class="btn-manage" style="background:#FEF3C7;color:#92400E;margin-bottom:8px;" onclick="verifyCbeDeposit(\'' + d.id + '\')">🔍 Auto-Verify (CBE)</button>'
+      : '';
+    const actions = isAction
+      ? '<div class="deposit-actions">' + verifyBtn + '<button type="button" class="btn-approve" onclick="approveDeposit(\'' + d.id + '\')">✅ Approve</button><button type="button" class="btn-reject" onclick="rejectDeposit(\'' + d.id + '\')">❌ Reject</button></div>'
+      : '<div class="reviewed-info">Reviewed: ' + fmtDate(d.reviewedAt) + '</div>';
+    return '<div class="card deposit-card ' + d.status + '">'
+      + '<div class="deposit-header"><div><div class="deposit-user">' + esc(d.userName) + '</div><div class="deposit-phone">+251 ' + esc(d.userPhone) + '</div></div>'
+      + '<span class="status-badge ' + d.status + '">' + (d.status==='pending'?'⏳ Pending':d.status==='approved'?'✅ Approved':'❌ Rejected') + '</span></div>'
+      + '<div class="deposit-grid">'
+      + '<div class="deposit-field"><div class="deposit-field-label">Amount</div><div class="deposit-field-value deposit-amount">' + fmt(d.amount) + '</div></div>'
+      + '<div class="deposit-field"><div class="deposit-field-label">Method</div><div class="deposit-field-value">' + esc(d.methodLabel) + '</div></div>'
+      + '<div class="deposit-field"><div class="deposit-field-label">Reference</div><div class="deposit-field-value">' + esc(d.txnNumber) + '</div></div>'
+      + '<div class="deposit-field"><div class="deposit-field-label">Submitted</div><div class="deposit-field-value">' + fmtDate(d.submittedAt) + '</div></div>'
+      + '</div>' + screenshot + actions + '</div>';
+  }).join('');
+}
+
+function approveDeposit(depositId) {
+  for (const u of getAllUsers()) {
+    const ud = getUserData(u.id);
+    const idx = (ud.deposits||[]).findIndex(d => d.id === depositId);
+    if (idx !== -1) {
+      ud.deposits[idx].status = 'approved';
+      ud.deposits[idx].reviewedAt = new Date().toISOString();
+      ud.balance = (ud.balance||0) + ud.deposits[idx].amount;
+      ud.totalEarned = (ud.totalEarned||0) + ud.deposits[idx].amount;
+      ud.notifications = [{ text:'✅ Your deposit of ' + fmt(ud.deposits[idx].amount) + ' was approved!', time:new Date().toISOString(), read:false }, ...(ud.notifications||[])].slice(0,50);
+      saveUserData(u.id, ud);
+      adminToast('✅ ' + fmt(ud.deposits[idx].amount) + ' approved!', 'success');
+      renderPayments();
+      return;
+    }
+  }
+  adminToast('Deposit not found', 'error');
+}
+
+function rejectDeposit(depositId) {
+  if (!confirm('Reject this deposit? The user will be notified.')) return;
+  for (const u of getAllUsers()) {
+    const ud = getUserData(u.id);
+    const idx = (ud.deposits||[]).findIndex(d => d.id === depositId);
+    if (idx !== -1) {
+      ud.deposits[idx].status = 'rejected';
+      ud.deposits[idx].reviewedAt = new Date().toISOString();
+      ud.notifications = [{ text:'❌ Your deposit was rejected. Contact support.', time:new Date().toISOString(), read:false }, ...(ud.notifications||[])].slice(0,50);
+      saveUserData(u.id, ud);
+      adminToast('❌ Deposit rejected.', 'error');
+      renderPayments();
+      return;
+    }
+  }
+}
+
+/* ── RENDER WITHDRAWALS ── */
+let _wFilter = 'pending';
+function renderWithdrawals() {
+  refreshStats();
+  const withdrawals = getAllWithdrawals().filter(w => w.status === _wFilter).reverse();
+  const list = document.getElementById('withdrawals-list');
+  if (withdrawals.length === 0) {
+    list.innerHTML = '<div class="empty-state"><span class="empty-state-icon">' + (_wFilter==='pending'?'🎉':'📭') + '</span><p>' + (_wFilter==='pending'?'No pending withdrawals — all clear!':'No completed withdrawals yet.') + '</p></div>';
+    return;
+  }
+  list.innerHTML = withdrawals.map(w => {
+    const isPending = w.status === 'pending';
+    const actions = isPending
+      ? '<div class="deposit-actions"><button type="button" class="btn-approve" onclick="markWithdrawalPaid(\'' + w.id + '\')">✅ Mark as Paid</button></div>'
+      : '<div class="reviewed-info">Paid: ' + fmtDate(w.completedAt) + '</div>';
+    return '<div class="card deposit-card ' + (isPending?'pending':'approved') + '">'
+      + '<div class="deposit-header"><div><div class="deposit-user">' + esc(w.userName) + '</div><div class="deposit-phone">+251 ' + esc(w.userPhone) + '</div></div>'
+      + '<span class="status-badge ' + (isPending?'pending':'approved') + '">' + (isPending?'⏳ Pending':'✅ Completed') + '</span></div>'
+      + '<div class="deposit-grid">'
+      + '<div class="deposit-field"><div class="deposit-field-label">Amount</div><div class="deposit-field-value deposit-amount">' + fmt(w.amount) + '</div></div>'
+      + '<div class="deposit-field"><div class="deposit-field-label">Method</div><div class="deposit-field-value">' + esc(w.methodLabel) + '</div></div>'
+      + '<div class="deposit-field"><div class="deposit-field-label">Account / Phone</div><div class="deposit-field-value">' + esc(w.account) + '</div></div>'
+      + '<div class="deposit-field"><div class="deposit-field-label">Requested</div><div class="deposit-field-value">' + fmtDate(w.requestedAt) + '</div></div>'
+      + '</div>' + actions + '</div>';
+  }).join('');
+}
+
+function markWithdrawalPaid(withdrawalId) {
+  // Find the withdrawal first so we can show details
+  let targetUser = null, targetUd = null, targetIdx = -1;
+  for (const u of getAllUsers()) {
+    const ud = getUserData(u.id);
+    const idx = (ud.withdrawals||[]).findIndex(w => w.id === withdrawalId);
+    if (idx !== -1) { targetUser = u; targetUd = ud; targetIdx = idx; break; }
+  }
+  if (!targetUser || targetIdx === -1) return adminToast('Withdrawal not found', 'error');
+
+  const w = targetUd.withdrawals[targetIdx];
+
+  // Show styled confirmation dialog with full withdrawal details
+  showWithdrawalConfirm(w, () => {
+    targetUd.withdrawals[targetIdx].status = 'completed';
+    targetUd.withdrawals[targetIdx].completedAt = new Date().toISOString();
+    targetUd.notifications = [
+      { text:'✅ Your withdrawal of ' + fmt(w.amount) + ' via ' + w.methodLabel + ' has been paid!', time:new Date().toISOString(), read:false },
+      ...(targetUd.notifications||[])
+    ].slice(0,50);
+    saveUserData(targetUser.id, targetUd);
+    adminToast('✅ Marked as paid — ' + fmt(w.amount), 'success');
+    renderWithdrawals();
+  });
+}
+
+/* ── CBE AUTO-VERIFY ── */
+const EPV_SERVER = '';
+let _cvDepositId = null;
+
+async function verifyCbeDeposit(depositId) {
+  _cvDepositId = depositId;
+  let targetDeposit = null;
+  for (const u of getAllUsers()) {
+    const ud = getUserData(u.id);
+    const d = (ud.deposits||[]).find(x => x.id === depositId);
+    if (d) { targetDeposit = d; break; }
+  }
+  if (!targetDeposit) return adminToast('Deposit not found', 'error');
+
+  const modal   = document.getElementById('cbe-verify-modal');
+  const infoEl  = document.getElementById('cv-deposit-info');
+  const resultEl= document.getElementById('cv-result-box');
+  const approveBtn = document.getElementById('cv-approve-btn');
+
+  infoEl.textContent = targetDeposit.userName + ' — ' + fmt(targetDeposit.amount) + ' — Ref: ' + targetDeposit.txnNumber;
+  resultEl.style.display = 'none';
+  resultEl.innerHTML = '';
+  approveBtn.style.display = 'none';
+  modal.style.display = 'flex';
+
+  // Show loading state
+  resultEl.innerHTML = '<div style="text-align:center;padding:16px;color:#6B7280;">⏳ Verifying with CBE...</div>';
+  resultEl.style.display = 'block';
+
+  try {
+    const res = await fetch(EPV_SERVER + '/verify-cbe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reference_number: targetDeposit.txnNumber,
+        account_suffix:   ''
+      })
+    });
+    const data = await res.json();
+
+    if (!data.ok) {
+      resultEl.innerHTML = '<div style="background:#FEE2E2;border-radius:10px;padding:14px;color:#991B1B;font-size:13px;text-align:center;">❌ ' + (data.error || 'Verification failed') + '</div>';
+      approveBtn.style.display = 'block'; // allow manual override
+      approveBtn.onclick = () => { closeCbeVerify(); approveDeposit(depositId); };
+      return;
+    }
+
+    if (data.queued) {
+      resultEl.innerHTML = '<div style="background:#FEF3C7;border-radius:10px;padding:14px;color:#92400E;font-size:13px;text-align:center;">⏳ ' + (data.error || 'Verification is still processing. Click the button again in a few seconds.') + '</div>';
+      approveBtn.style.display = 'block';
+      approveBtn.textContent = '🔄 Retry Verification';
+      approveBtn.onclick = () => { closeCbeVerify(); verifyCbeDeposit(depositId); };
+      return;
+    }
+
+    const amountMatch   = Math.abs((data.amount||0) - (targetDeposit.amount||0)) < 1;
+    const verified      = data.verified;
+    const statusColor   = (verified && amountMatch) ? '#16A34A' : '#D97706';
+    const statusBg      = (verified && amountMatch) ? '#DCFCE7' : '#FEF3C7';
+    const statusText    = (verified && amountMatch) ? '✅ Payment Verified' : '⚠️ Needs Manual Check';
+
+    resultEl.innerHTML = `
+      <div style="background:${statusBg};border-radius:10px;padding:12px;text-align:center;font-size:14px;font-weight:800;color:${statusColor};margin-bottom:4px;">${statusText}</div>
+      ${row('💰 Verified Amount', 'ETB ' + (data.amount||0).toLocaleString(), amountMatch ? '#16A34A' : '#DC2626')}
+      ${row('📝 Claimed Amount', fmt(targetDeposit.amount))}
+      ${row('👤 Sender', data.senderName||'—')}
+      ${row('🏦 Sender Account', data.senderAccount||'—')}
+      ${row('📥 Receiver', data.receiverName||'—')}
+      ${row('📅 Date', data.date||'—')}
+      ${row('🔢 Reference', data.referenceNumber||'—')}
+    `;
+    resultEl.style.display = 'block';
+
+    if (verified && amountMatch) {
+      // Auto-approve without extra click
+      approveBtn.style.display = 'none';
+      approveBtn.textContent = '✅ Approve';
+      approveBtn.onclick = () => { closeModal('cbe-verify-modal'); approveDeposit(depositId); };
+      // Add a one-shot approve button inline
+      resultEl.innerHTML += '<button type="button" onclick="closeCbeVerify();approveDeposit(\'' + depositId + '\')" style="width:100%;margin-top:12px;padding:12px;background:linear-gradient(135deg,#22C55E,#16A34A);color:#fff;font-size:14px;font-weight:700;border-radius:10px;border:none;cursor:pointer;font-family:inherit;">✅ Confirm & Approve</button>';
+    } else {
+      approveBtn.style.display = 'block';
+      approveBtn.textContent = '✅ Approve Anyway';
+      approveBtn.onclick = () => { closeCbeVerify(); approveDeposit(depositId); };
+    }
+  } catch(e) {
+    resultEl.innerHTML = '<div style="background:#FEE2E2;border-radius:10px;padding:14px;color:#991B1B;font-size:13px;text-align:center;">❌ Error: ' + e.message + '</div>';
+    approveBtn.style.display = 'block';
+    approveBtn.onclick = () => { closeCbeVerify(); approveDeposit(depositId); };
+  }
+}
+
+function row(label, value, valueColor) {
+  return '<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #F3F4F6;padding:6px 0;">'
+    + '<span style="font-size:12px;color:#6B7280;">' + label + '</span>'
+    + '<strong style="font-size:13px;color:' + (valueColor||'#1A1A1A') + ';">' + esc(String(value)) + '</strong>'
+    + '</div>';
+}
+
+function closeCbeVerify() {
+  document.getElementById('cbe-verify-modal').style.display = 'none';
+  _cvDepositId = null;
+}
+document.getElementById('cv-close-btn').addEventListener('click', closeCbeVerify);
+document.getElementById('cv-approve-btn').addEventListener('click', function() {
+  const id = _cvDepositId;
+  closeCbeVerify();
+  if (id) approveDeposit(id);
+});
+document.getElementById('cbe-verify-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeCbeVerify();
+});
+
+/* ── WITHDRAWAL CONFIRM DIALOG ── */
+let _wcCallback = null;
+function showWithdrawalConfirm(w, onConfirm) {
+  _wcCallback = onConfirm;
+  document.getElementById('wc-user-name').textContent  = w.userName  || '—';
+  document.getElementById('wc-user-phone').textContent = '+251 ' + (w.userPhone || '—');
+  document.getElementById('wc-amount').textContent     = fmt(w.amount);
+  document.getElementById('wc-method').textContent     = w.methodLabel || '—';
+  document.getElementById('wc-account').textContent    = w.account || '—';
+  document.getElementById('withdrawal-confirm-modal').style.display = 'flex';
+}
+function closeWithdrawalConfirm() {
+  document.getElementById('withdrawal-confirm-modal').style.display = 'none';
+  _wcCallback = null;
+}
+document.getElementById('wc-cancel-btn').addEventListener('click', closeWithdrawalConfirm);
+document.getElementById('wc-confirm-btn').addEventListener('click', () => {
+  const cb = _wcCallback;
+  closeWithdrawalConfirm();
+  if (typeof cb === 'function') cb();
+});
+document.getElementById('withdrawal-confirm-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeWithdrawalConfirm();
+});
+
+/* ── LIGHTBOX ── */
+function openLightbox(depositId) {
+  const d = getAllDeposits().find(x => x.id === depositId);
+  if (!d || !d.screenshot) return;
+  document.getElementById('lightbox-img').src = d.screenshot;
+  document.getElementById('screenshot-lightbox').classList.add('open');
+}
+
+/* ── USER EDIT MODAL ── */
+let _editUserId = null;
+function openUserEdit(userId) {
+  const u = getAllUsers().find(x => x.id === userId);
+  if (!u) return;
+  _editUserId = userId;
+  document.getElementById('ue-title').textContent    = u.name;
+  document.getElementById('ue-subtitle').textContent = '+251 ' + u.phone;
+  document.getElementById('ue-new-pw').value = '';
+  const btn = document.getElementById('ue-toggle-status-btn');
+  if (u.deactivated) { btn.textContent='✅ Activate Account'; btn.style.background='#F0FDF4'; btn.style.color='#16A34A'; }
+  else               { btn.textContent='🚫 Deactivate Account'; btn.style.background='#FEF2F2'; btn.style.color='#DC2626'; }
+  document.getElementById('user-edit-modal').classList.add('open');
+}
+function closeUserEdit() { document.getElementById('user-edit-modal').classList.remove('open'); _editUserId = null; }
+
+/* ── SHOW/HIDE APP ── */
+function showApp() {
+  document.getElementById('admin-login-page').style.display = 'none';
+  document.getElementById('admin-app').style.display = 'block';
+  refreshStats();
+  navigateTo('users');
+}
+
+/* ── LOGIN / LOGOUT ── */
+document.getElementById('admin-login-btn').addEventListener('click', function() {
+  const u   = document.getElementById('admin-username').value.trim();
+  const p   = document.getElementById('admin-password').value;
+  const err = document.getElementById('admin-login-error');
+  if (u === ADMIN_USER && p === getAdminPass()) {
+    sessionStorage.setItem(ADMIN_AUTH, '1');
+    showApp();
+  } else {
+    err.textContent = '❌ Incorrect username or password.';
+    setTimeout(() => { err.textContent = ''; }, 3000);
+  }
+});
+document.getElementById('admin-password').addEventListener('keydown', function(e) { if(e.key==='Enter') document.getElementById('admin-login-btn').click(); });
+document.getElementById('admin-logout-btn').addEventListener('click', function() {
+  sessionStorage.removeItem(ADMIN_AUTH);
+  document.getElementById('admin-app').style.display = 'none';
+  document.getElementById('admin-login-page').style.display = 'flex';
+  document.getElementById('admin-username').value = '';
+  document.getElementById('admin-password').value = '';
+  closeSidebar();
+});
+
+/* ── SIDEBAR NAV (event delegation) ── */
+document.getElementById('admin-sidebar').addEventListener('click', function(e) {
+  const btn = e.target.closest('[data-section]');
+  if (btn) navigateTo(btn.dataset.section);
+});
+document.getElementById('hamburger-btn').addEventListener('click', function() {
+  document.getElementById('admin-sidebar').classList.toggle('open');
+  document.getElementById('sidebar-overlay').classList.toggle('open');
+});
+document.getElementById('sidebar-overlay').addEventListener('click', closeSidebar);
+
+/* ── SEARCH ── */
+document.getElementById('search-users').addEventListener('input', renderUsers);
+
+/* ── PAYMENT FILTER TABS ── */
+document.querySelectorAll('[data-filter]').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('[data-filter]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    _payFilter = btn.dataset.filter;
+    renderPayments();
+  });
+});
+document.getElementById('refresh-payments-btn').addEventListener('click', async function() { await _reloadAll(); renderPayments(); });
+
+/* ── WITHDRAWAL FILTER TABS ── */
+document.querySelectorAll('[data-wfilter]').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('[data-wfilter]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    _wFilter = btn.dataset.wfilter;
+    renderWithdrawals();
+  });
+});
+document.getElementById('refresh-withdrawals-btn').addEventListener('click', async function() { await _reloadAll(); renderWithdrawals(); });
+
+/* ── CHANGE ADMIN PASSWORD ── */
+document.getElementById('cmp-save-btn').addEventListener('click', function() {
+  const current = document.getElementById('cmp-current').value;
+  const newPw   = document.getElementById('cmp-new').value;
+  const confirm = document.getElementById('cmp-confirm').value;
+  const msg     = document.getElementById('cmp-msg');
+  if (!current)                    return showMsg(msg,'Enter your current password.','error');
+  if (current !== getAdminPass())  return showMsg(msg,'Current password is incorrect.','error');
+  if (newPw.length < 6)            return showMsg(msg,'New password must be at least 6 characters.','error');
+  if (newPw !== confirm)           return showMsg(msg,'Passwords do not match.','error');
+  sessionStorage.setItem(ADMIN_CUSTOM_PASS_KEY, newPw);
+  document.getElementById('cmp-current').value = '';
+  document.getElementById('cmp-new').value     = '';
+  document.getElementById('cmp-confirm').value = '';
+  showMsg(msg,'✅ Admin password updated successfully!','success');
+});
+
+/* ── RESET USER PASSWORD ── */
+let _rupUserId = null;
+document.getElementById('rup-find-btn').addEventListener('click', function() {
+  const phone = document.getElementById('rup-phone').value.trim();
+  const findMsg = document.getElementById('rup-find-msg');
+  const foundBox = document.getElementById('rup-found-box');
+  const pwSection = document.getElementById('rup-pw-section');
+  findMsg.className='inline-msg'; foundBox.classList.remove('visible'); pwSection.style.display='none'; _rupUserId=null;
+  if (!phone) return showMsg(findMsg,'Please enter a phone number.','error');
+  const user = getAllUsers().find(u => u.phone === phone);
+  if (!user) return showMsg(findMsg,'No user found with this phone number.','error');
+  _rupUserId = user.id;
+  document.getElementById('rup-found-name').textContent  = user.name;
+  document.getElementById('rup-found-phone').textContent = '+251 ' + user.phone;
+  foundBox.classList.add('visible'); pwSection.style.display='block';
+  document.getElementById('rup-new-pw').value='';
+});
+document.getElementById('rup-reset-btn').addEventListener('click', function() {
+  const newPw = document.getElementById('rup-new-pw').value.trim();
+  const msg   = document.getElementById('rup-reset-msg');
+  if (!_rupUserId)       return showMsg(msg,'No user selected.','error');
+  if (!newPw)            return showMsg(msg,'Enter a new password.','error');
+  if (newPw.length < 6)  return showMsg(msg,'Password must be at least 6 characters.','error');
+  const users = getAllUsers();
+  const idx   = users.findIndex(u => u.id === _rupUserId);
+  if (idx === -1) return showMsg(msg,'User not found.','error');
+  users[idx].passwordHash = simpleHash(newPw);
+  saveAllUsers(users);
+  const ud = getUserData(_rupUserId);
+  ud.notifications = [{ text:'🔑 Your password has been reset by admin.', time:new Date().toISOString(), read:false }, ...(ud.notifications||[])].slice(0,50);
+  saveUserData(_rupUserId, ud);
+  if (localStorage.getItem(SESSION_KEY) === _rupUserId) localStorage.removeItem(SESSION_KEY);
+  document.getElementById('rup-new-pw').value='';
+  showMsg(msg,'✅ Password reset for ' + users[idx].name + '!','success');
+});
+
+/* ── USER EDIT MODAL BUTTONS ── */
+document.getElementById('ue-close-btn').addEventListener('click', closeUserEdit);
+document.getElementById('user-edit-modal').addEventListener('click', function(e) { if(e.target===this) closeUserEdit(); });
+document.getElementById('ue-save-pw-btn').addEventListener('click', function() {
+  if (!_editUserId) return;
+  const newPw = document.getElementById('ue-new-pw').value.trim();
+  if (!newPw)           return adminToast('Enter a new password','error');
+  if (newPw.length < 6) return adminToast('Password must be at least 6 characters','error');
+  const users = getAllUsers();
+  const idx   = users.findIndex(u => u.id === _editUserId);
+  if (idx === -1) return adminToast('User not found','error');
+  users[idx].passwordHash = simpleHash(newPw);
+  saveAllUsers(users);
+  const ud = getUserData(_editUserId);
+  ud.notifications = [{ text:'🔑 Your password has been reset by admin.', time:new Date().toISOString(), read:false }, ...(ud.notifications||[])].slice(0,50);
+  saveUserData(_editUserId, ud);
+  if (localStorage.getItem(SESSION_KEY) === _editUserId) localStorage.removeItem(SESSION_KEY);
+  document.getElementById('ue-new-pw').value='';
+  adminToast('✅ Password reset for ' + users[idx].name, 'success');
+});
+document.getElementById('ue-toggle-status-btn').addEventListener('click', function() {
+  if (!_editUserId) return;
+  const users = getAllUsers();
+  const idx   = users.findIndex(u => u.id === _editUserId);
+  if (idx === -1) return;
+  const wasActive = !users[idx].deactivated;
+  users[idx].deactivated = wasActive;
+  saveAllUsers(users);
+  const ud = getUserData(_editUserId);
+  ud.notifications = [{ text: wasActive ? '🚫 Your account has been deactivated. Contact support @Nelson_Jem.' : '✅ Your account has been reactivated. Welcome back!', time:new Date().toISOString(), read:false }, ...(ud.notifications||[])].slice(0,50);
+  saveUserData(_editUserId, ud);
+  if (wasActive && localStorage.getItem(SESSION_KEY) === _editUserId) localStorage.removeItem(SESSION_KEY);
+  closeUserEdit();
+  adminToast(wasActive ? '🚫 ' + users[idx].name + ' deactivated' : '✅ ' + users[idx].name + ' reactivated', wasActive ? 'error' : 'success');
+  renderUsers();
+});
+
+/* ── LIGHTBOX ── */
+document.getElementById('screenshot-lightbox').addEventListener('click', function() { this.classList.remove('open'); });
+document.getElementById('lightbox-close').addEventListener('click', function(e) { e.stopPropagation(); document.getElementById('screenshot-lightbox').classList.remove('open'); });
+
+/* ── BOOT ── */
+if (sessionStorage.getItem(ADMIN_AUTH) === '1') showApp();
+// Load Firebase in background AFTER all event listeners are attached
+setTimeout(_loadFirebase, 100);
+/* ── AUTO REFRESH ── */
+setInterval(async function() {
+  if (sessionStorage.getItem(ADMIN_AUTH) === '1') {
+    await _reloadAll();
+    refreshStats();
+  }
+}, 30000);
+</script>
+</body>
+</html>
